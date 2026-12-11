@@ -12,12 +12,13 @@ export function getCookieOptions(req) {
   const isCrossOrigin = originHeader
     ? Boolean(requestHost && !originHeader.endsWith(`://${requestHost}`))
     : allowedOrigins.some((u) => !u.includes('localhost') && !u.includes('127.0.0.1'));
-  const isHttps = req ? Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https') : isProd;
+  const forwardedProto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim();
+  const isHttps = req ? Boolean(req.secure || forwardedProto === 'https') : isProd;
 
   return {
     httpOnly: true,
-    secure: isProd && isHttps,
-    sameSite: isProd && isCrossOrigin && isHttps ? 'none' : 'lax',
+    secure: isHttps,
+    sameSite: isCrossOrigin && isHttps ? 'none' : 'lax',
     maxAge: 24 * 60 * 60 * 1000
   };
 }

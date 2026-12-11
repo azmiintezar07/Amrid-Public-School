@@ -30,7 +30,7 @@ export default function AdminLogin() {
         setError(res.message || 'Invalid username or password.');
       }
     } catch {
-      setError('Connection error. Please ensure the server is running.');
+      setError('Connection error. The server may be waking up or unreachable — please try again.');
     } finally {
       setSubmitting(false);
     }

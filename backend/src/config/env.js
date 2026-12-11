@@ -37,7 +37,8 @@ export function getEnvConfig() {
   const rawOrigins = [
     process.env.FRONTEND_URL || '',
     process.env.RENDER_EXTERNAL_URL || '',
-    process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : ''
+    process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '',
+    'https://amrid-public-school.pages.dev'
   ].join(',');
 
   const allowedOrigins = Array.from(

@@ -20,9 +20,7 @@ export function createApp() {
   const app = express();
   const { isProd, allowedOrigins } = getEnvConfig();
 
-  if (isProd) {
-    app.set('trust proxy', 1);
-  }
+  app.set('trust proxy', 1);
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -36,24 +34,28 @@ export function createApp() {
     const host = req.get('host');
     const isSameOrigin = Boolean(origin && host && origin === `${req.protocol}://${host}`);
     const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    const isCloudflarePages = /^https:\/\/([a-z0-9-]+\.)?amrid-public-school\.pages\.dev$/i.test(origin);
 
     const allowed =
       !origin ||
       isSameOrigin ||
+      isCloudflarePages ||
       (!isProd && isLocalhost) ||
       allowedOrigins.includes(origin) ||
       allowedOrigins.includes('*') ||
       (!isProd && allowedOrigins.length === 0);
 
     callback(null, {
-      origin: allowed,
+      origin: allowed ? origin || true : false,
       credentials: true,
+      optionsSuccessStatus: 204,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
     });
   };
 
   app.use(cors(corsDelegate));
+  app.options(/.*/, cors(corsDelegate));
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());

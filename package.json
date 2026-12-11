@@ -1,26 +1,17 @@
 {
   "name": "amrid-public-school",
-  "version": "1.0.0",
-  "description": "Premium, modern, and highly responsive school website for AMRID PUBLIC SCHOOL",
-  "type": "module",
+  "version": "2.0.0",
+  "private": true,
+  "description": "AMRID Public School — Official Fullstack Web Portal & Admin Console (React 19 + Vite frontend, Express 5 + MongoDB + Cloudinary + Nodemailer backend)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "start": "node server.js"
-  },
-  "devDependencies": {
-    "vite": "^5.4.1"
-  },
-  "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.6",
-    "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.11.0",
-    "multer": "^2.2.0",
-    "puppeteer-core": "^25.7.0"
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build",
+    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "npm --prefix backend start"
   }
 }

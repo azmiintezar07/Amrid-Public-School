@@ -1,3 +1,0 @@
-{
-  "_comment": "Sensitive admin credentials and JWT secrets have been migrated to environment variables (ADMIN_USERNAME, ADMIN_PASSWORD, JWT_SECRET) for security."
-}

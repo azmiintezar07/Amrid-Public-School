@@ -1,0 +1,21 @@
+{
+  "name": "amrid-public-school-frontend",
+  "version": "2.0.0",
+  "private": true,
+  "description": "React Frontend for AMRID PUBLIC SCHOOL",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-router-dom": "^7.14.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.1"
+  }
+}

@@ -1,314 +1,160 @@
-# 🚀 AMRID PUBLIC SCHOOL - Production Deployment Guide
+# AMRID PUBLIC SCHOOL - Production Deployment Guide
 
-This comprehensive, step-by-step guide walks you through deploying the **AMRID PUBLIC SCHOOL** website and administration portal to production.
+This guide covers deploying the **AMRID PUBLIC SCHOOL** React frontend (`frontend/`) and Express 5 MVC backend (`backend/`) to production.
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 1. [Architecture Overview](#1-architecture-overview)
-2. [Quick Checklist Before Deploying](#2-quick-checklist-before-deploying)
-3. [MongoDB Atlas Database Setup](#3-mongodb-atlas-database-setup)
+2. [Pre-Deployment Security Checklist](#2-pre-deployment-security-checklist)
+3. [MongoDB Atlas, Cloudinary & Nodemailer Setup](#3-mongodb-atlas-cloudinary--nodemailer-setup)
 4. [Environment Variables Reference](#4-environment-variables-reference)
-5. [Deployment Options](#5-deployment-options)
-   - [Option A: Fullstack on Render / Railway (Recommended & Easiest)](#option-a-fullstack-on-render--railway-recommended)
-   - [Option B: Separated Frontend (Vercel/Netlify) + Backend (Render)](#option-b-separated-frontend--backend)
+5. [Where to Publish (Hosting Options)](#5-where-to-publish-hosting-options)
+   - [Option A: Single Fullstack Service on Render (Easiest)](#option-a-single-fullstack-service-on-render-easiest)
+   - [Option B: Split Hosting — Vercel Frontend + Render Backend (Recommended Free Tier)](#option-b-split-hosting--vercel-frontend--render-backend-recommended-free-tier)
    - [Option C: Self-Hosted VPS (Ubuntu + Nginx + PM2)](#option-c-self-hosted-vps-ubuntu--nginx--pm2)
-6. [CORS & Cookie Configuration](#6-cors--cookie-configuration)
-7. [Admin Portal Authentication Setup](#7-admin-portal-authentication-setup)
-8. [Media & File Upload Storage](#8-media--file-upload-storage)
-9. [Official WhatsApp & SMS Notifications](#9-official-whatsapp--sms-notifications)
-10. [Custom Domain & SSL Configuration](#10-custom-domain--ssl-configuration)
-11. [Post-Deployment Verification Checklist](#11-post-deployment-verification-checklist)
+6. [CORS & Authentication Tokens](#6-cors--authentication-tokens)
+7. [Post-Deployment Verification Checklist](#7-post-deployment-verification-checklist)
 
 ---
 
 ## 1. Architecture Overview
 
-- **Frontend**: High-performance HTML5, Modern CSS, and Vanilla JavaScript bundled with **Vite**.
-- **Backend**: **Node.js** with **Express 5**, implementing secure REST APIs, JWT session management, HTTP-only cookies, rate limiting, and Multer file upload handling.
-- **Database**: **MongoDB Atlas** (cloud) with an automated, resilient fallback to local JSON database storage if MongoDB is temporarily unreachable or during offline development.
-- **Notifications**: Automated background alerts dispatched via **Meta WhatsApp Cloud API**, **Twilio**, or **Fast2SMS** when parents submit admission enquiries or contact messages.
+- **Frontend (`frontend/`)**: React 19 + React Router 7 + Vite 5 Single Page Application. Supports split deployment via `VITE_API_URL` or same-origin serving directly from `backend/`.
+- **Backend (`backend/`)**: Node.js + Express 5 MVC REST API (`/api/*`) with JWT authentication (HTTP-only cookie + `Authorization: Bearer` header fallback), Multer file uploads, and static serving of `frontend/dist` when present.
+- **Database**: MongoDB Atlas (`MONGODB_URI`).
+- **Media Storage**: Cloudinary (`CLOUDINARY_URL` or individual `CLOUDINARY_*` keys) for persistent images and videos without local ephemeral disk loss.
+- **Email Alerts**: Nodemailer via Gmail App Password or custom SMTP (`SMTP_*` variables).
 
 ---
 
-## 2. Quick Checklist Before Deploying
+## 2. Pre-Deployment Security Checklist
 
-- [x] All hardcoded secrets and credentials have been removed from source code.
-- [x] `node_modules/`, `.env`, and `dist/` are properly excluded from Git tracking.
-- [x] Production build command works: `npm run build`.
-- [x] Production start command works: `npm start`.
-- [x] Protected admin APIs enforce authentication and HTTP-only cookies.
-- [x] File upload extensions and MIME types are strictly validated.
+- [x] `backend/.env` and `frontend/.env` are excluded via `.gitignore` and never committed to Git.
+- [x] `backend/.env.example` and `frontend/.env.example` document all required keys cleanly.
+- [x] Production build succeeds: `npm --prefix frontend run build`.
+- [x] Admin routes enforce JWT authentication and password hashing (`ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH`).
+- [x] `JWT_SECRET` is set to a strong random 32+ character string in production.
 
 ---
 
-## 3. MongoDB Atlas Database Setup
+## 3. MongoDB Atlas, Cloudinary & Nodemailer Setup
 
-1. **Create an Account**:
-   - Go to [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas) and register for a free account.
-2. **Create a Cluster**:
-   - Select the free **M0 (Shared)** tier.
-   - Choose a region close to your primary users (e.g., `AWS / Mumbai (ap-south-1)` for India).
-   - Name your cluster (e.g., `amrid-school-db`) and click **Create Deployment**.
-3. **Set Up Database Access (User)**:
-   - Go to **Security** → **Database Access** → click **Add New Database User**.
-   - Select **Password Authentication**.
-   - Username: e.g., `amrid_admin`.
-   - Generate or enter a strong password (save this safely!).
-   - Role: **Read and write to any database** (Atlas admin or `readWriteAnyDatabase`).
-4. **Set Up Network Access (IP Whitelist)**:
-   - Go to **Security** → **Network Access** → click **Add IP Address**.
-   - Choose **Allow Access from Anywhere** (`0.0.0.0/0`).
-   - Click **Confirm**. (Cloud hosts like Render, Railway, and Heroku have dynamic IP addresses, so `0.0.0.0/0` is required).
-5. **Copy the Connection String**:
-   - Go to **Deployment** → **Database** → click **Connect**.
-   - Choose **Drivers** → Node.js.
-   - Copy the connection URI. It looks like:
-     ```text
-     mongodb+srv://amrid_admin:<password>@cluster0.xxxxx.mongodb.net/amrid_school?retryWrites=true&w=majority
-     ```
-   - Replace `<password>` with your actual database user password.
-   - Put this full string into your `MONGODB_URI` environment variable.
-
-> **Note**: When you connect for the first time, the application will **automatically seed** MongoDB with the existing school content, notices, events, and galleries so no data is ever lost.
+1. **MongoDB Atlas**:
+   - Create an **M0 Free** cluster at [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas).
+   - Under **Database Access**, create a database user with read/write privileges.
+   - Under **Network Access**, allow access from anywhere (`0.0.0.0/0`) so dynamic cloud server IPs from Render/Railway can connect.
+   - Copy the `mongodb+srv://...` URI into `MONGODB_URI`.
+2. **Cloudinary**:
+   - Copy your Cloud Name, API Key, and API Secret from [cloudinary.com](https://cloudinary.com/) into `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (or `CLOUDINARY_URL`).
+3. **Nodemailer (Gmail SMTP)**:
+   - Enable 2-Step Verification on your Google account, generate a 16-character **App Password**, and configure:
+     - `SMTP_HOST=smtp.gmail.com`
+     - `SMTP_PORT=587`
+     - `SMTP_SECURE=false`
+     - `SMTP_USER=your_email@gmail.com`
+     - `SMTP_PASS=your_16_char_app_password`
+     - `ADMIN_EMAIL=your_email@gmail.com`
 
 ---
 
 ## 4. Environment Variables Reference
 
-Configure these in your production host dashboard (Render, Railway, Heroku, VPS `.env`):
+### Backend (`backend/.env` locally or host dashboard in production)
 
-| Variable Name | Required | Default / Example | Purpose |
+| Variable | Required | Example / Default | Purpose |
 | :--- | :---: | :--- | :--- |
-| `NODE_ENV` | **Yes** | `production` | Enables secure cookies, removes debug traces |
-| `PORT` | Optional | `8000` (Render/Railway sets automatically) | Port the backend server listens on |
-| `ADMIN_USERNAME` | **Yes** | `admin` (or your choice) | Username to access `/admin` |
-| `ADMIN_PASSWORD` | **Yes** | e.g. `StrongPass@2026!` | Plaintext password (auto-hashed by server) |
-| `JWT_SECRET` | **Yes** | 32+ character random string | Signs session tokens for `/admin` |
-| `FRONTEND_URL` | **Yes** | `https://amridpublicschool.com` | Allowed CORS origins (comma-separated if multiple) |
-| `BACKEND_URL` | Optional | `https://amridpublicschool.com` | Public URL of the backend service |
-| `MONGODB_URI` | Recommended | `mongodb+srv://...` | MongoDB Atlas database connection string |
-| `DIRECTOR_PHONE` | Optional | `+918434149789` | Receives admission enquiry notifications |
-| `PRINCIPAL_PHONE` | Optional | `+919693264161` | Receives admission enquiry notifications |
-| `WHATSAPP_ACCESS_TOKEN` | Optional | Meta Graph API User Token | Enables automated WhatsApp notifications |
-| `WHATSAPP_PHONE_NUMBER_ID` | Optional | Meta Phone Number ID | Meta WhatsApp sender phone ID |
-| `TWILIO_ACCOUNT_SID` | Optional | `ACxxxxxxxx...` | Twilio SMS/WhatsApp Account SID |
-| `TWILIO_AUTH_TOKEN` | Optional | `xxxxxxxx...` | Twilio Auth Token |
-| `TWILIO_PHONE_NUMBER` | Optional | `+14155238886` | Twilio purchased phone number |
+| `NODE_ENV` | **Yes** | `production` | Enables secure cookie behavior & production mode |
+| `PORT` | Optional | `8000` | Express server listen port |
+| `FRONTEND_URL` | **Yes** | `https://your-site.vercel.app` | Comma-separated allowed CORS origins |
+| `MONGODB_URI` | **Yes** | `mongodb+srv://...` | MongoDB Atlas connection string |
+| `ADMIN_USERNAME` | **Yes** | `admin` | Admin Portal login username |
+| `ADMIN_PASSWORD` | **Yes** | Strong password | Admin password (or provide `ADMIN_PASSWORD_HASH`) |
+| `JWT_SECRET` | **Yes** | Random 32+ chars | Signs Admin JWT tokens |
+| `CLOUDINARY_URL` | Optional | `cloudinary://key:secret@cloud` | Full Cloudinary connection URI |
+| `CLOUDINARY_CLOUD_NAME` | **Yes** | `amadnbsn` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | **Yes** | `...` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | **Yes** | `...` | Cloudinary API secret |
+| `CLOUDINARY_FOLDER` | Optional | `AMRID_PUBLIC_SCHOOL` | Target Cloudinary folder |
+| `SMTP_HOST` | Optional | `smtp.gmail.com` | Nodemailer SMTP host |
+| `SMTP_PORT` | Optional | `587` | Nodemailer SMTP port (`587` STARTTLS / `465` SSL) |
+| `SMTP_SECURE` | Optional | `false` | `true` for port `465`, `false` for `587` |
+| `SMTP_USER` | Optional | `school@gmail.com` | SMTP login email |
+| `SMTP_PASS` | Optional | App Password | SMTP password |
+| `SMTP_FROM` | Optional | `"AMRID Public School" <school@gmail.com>` | Email sender display header |
+| `ADMIN_EMAIL` | Optional | `school@gmail.com` | Destination email for enquiry/contact alerts |
+
+### Frontend (`frontend/.env` locally or Vercel environment variables)
+
+| Variable | Required | Example | Purpose |
+| :--- | :---: | :--- | :--- |
+| `VITE_API_URL` | Split deploy only | `https://amrid-backend.onrender.com` | Leave empty for same-origin builds; set to Render backend URL on Vercel |
 
 ---
 
-## 5. Deployment Options
+## 5. Where to Publish (Hosting Options)
 
-### Option A: Fullstack on Render / Railway (Recommended)
+### Option A: Single Fullstack Service on Render (Easiest)
 
-In this setup, your single repository builds the Vite frontend and the Express backend serves the static files and API endpoints together on the same domain. **This avoids CORS issues and third-party cookie restrictions completely.**
+Uses the root [`package.json`](./package.json) and [`render.yaml`](./render.yaml) so Express serves both the built React app (`frontend/dist`) and `/api/*` from **one URL**, eliminating CORS headaches.
 
-#### Step-by-Step for Render ([render.com](https://render.com)):
-1. Create a free account on Render and link your GitHub repository.
-2. Click **New +** → **Web Service**.
-3. Choose your repository: `AMRID-PUBLIC-SCHOOL`.
-4. Configure the Web Service:
-   - **Name**: `amrid-public-school`
-   - **Region**: Singapore or Frankfurt (or closest to India)
-   - **Branch**: `main`
-   - **Runtime**: `Node`
-   - **Build Command**:
-     ```bash
-     npm install && npm run build
-     ```
-   - **Start Command**:
-     ```bash
-     npm start
-     ```
-5. Click **Advanced** → **Add Environment Variable**:
-   - `NODE_ENV` = `production`
-   - `ADMIN_USERNAME` = `admin`
-   - `ADMIN_PASSWORD` = `<your-chosen-admin-password>`
-   - `JWT_SECRET` = `<generate-a-random-32-char-string>`
-   - `FRONTEND_URL` = `https://amrid-public-school.onrender.com` (update to custom domain once set)
-   - `MONGODB_URI` = `<your-mongodb-atlas-uri>`
-   - `DIRECTOR_PHONE` = `+918434149789`
-   - `PRINCIPAL_PHONE` = `+919693264161`
-6. Click **Deploy Web Service**.
-7. Once deployed, test your website at `https://amrid-public-school.onrender.com` and open `https://amrid-public-school.onrender.com/admin` to test login!
+1. Push this repo to GitHub (`https://github.com/azmiintezar07/Amrid-Public-School.git`).
+2. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service**) and select your repository.
+3. Render reads `render.yaml` automatically (`Build Command: npm run build`, `Start Command: npm start`, `Health Check: /api/health`).
+4. Add the environment variables (`MONGODB_URI`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `CLOUDINARY_*`, `SMTP_*`, `FRONTEND_URL` set to your Render URL).
+5. Deploy and open `/api/health` to confirm `"dbConnected": true`.
+
+> Note: Render's Free Web Service spins down after 15 minutes of inactivity (~30–50s wake-up on the first request). Paid Starter plans (~$7/mo) or Railway eliminate cold starts.
 
 ---
 
-### Option B: Separated Frontend + Backend
+### Option B: Split Hosting — Vercel Frontend + Render Backend (Recommended Free Tier)
 
-Use this if you prefer hosting the frontend on **Vercel** / **Netlify** and the backend on **Render** / **Railway**:
+Gives **instant global CDN loading** for visitors on Vercel while keeping the Node/Express API on Render.
 
-#### 1. Backend (Render / Railway):
-- Deploy as a Web Service.
-- Set `FRONTEND_URL` to your Vercel/Netlify domain (e.g. `https://amrid-school.vercel.app`).
-
-#### 2. Frontend (Vercel / Netlify):
-- Link the repository.
-- Framework Preset: **Vite**.
-- Build Command: `npm run build`
-- Output Directory: `dist`
-- Add Environment Variable:
-  - `VITE_API_URL` = `https://amrid-backend.onrender.com` (URL of your backend)
-- Deploy!
+1. **Deploy Backend on Render**:
+   - Create a **Web Service** on Render pointing to `Amrid-Public-School`.
+   - Set **Root Directory**: `backend`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+   - Set all Backend environment variables (you will update `FRONTEND_URL` right after step 2).
+2. **Deploy Frontend on Vercel ([vercel.com](https://vercel.com))**:
+   - Import the GitHub repository in Vercel.
+   - Set **Root Directory**: `frontend`
+   - Vercel automatically detects Vite and [`frontend/vercel.json`](./frontend/vercel.json) (which handles client-side route rewrites like `/faculty`, `/gallery`, `/admin`).
+   - Add **Environment Variable**: `VITE_API_URL` = your Render backend URL (e.g. `https://amrid-backend.onrender.com`, without a trailing slash).
+   - Deploy!
+3. **Connect CORS**:
+   - Go back to your Render Backend service → **Environment** → set `FRONTEND_URL` = your Vercel URL (e.g. `https://amrid-public-school.vercel.app`, comma-separate custom domain too if added).
 
 ---
 
 ### Option C: Self-Hosted VPS (Ubuntu + Nginx + PM2)
 
-If deploying to a DigitalOcean, AWS EC2, or Hostinger VPS:
+```bash
+git clone https://github.com/azmiintezar07/Amrid-Public-School.git /var/www/amrid-school
+cd /var/www/amrid-school
+cp backend/.env.example backend/.env
+nano backend/.env
+npm run build
+pm2 start npm --name "amrid-school" -- start
+pm2 save
+```
 
-1. **Connect to your server**:
-   ```bash
-   ssh root@your_server_ip
-   ```
-2. **Install Node.js 20+ & PM2**:
-   ```bash
-   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-   sudo apt-get install -y nodejs nginx git
-   sudo npm install -g pm2
-   ```
-3. **Clone your repository**:
-   ```bash
-   git clone https://github.com/azmiintezar07/AMRID-PUBLIC-SCHOOL.git /var/www/amrid-school
-   cd /var/www/amrid-school
-   ```
-4. **Create the production `.env` file**:
-   ```bash
-   cp .env.example .env
-   nano .env
-   # Fill in MONGODB_URI, ADMIN_PASSWORD, JWT_SECRET, etc.
-   ```
-5. **Install dependencies and build**:
-   ```bash
-   npm install
-   npm run build
-   ```
-6. **Start with PM2**:
-   ```bash
-   pm2 start server.js --name "amrid-school"
-   pm2 save
-   pm2 startup
-   ```
-7. **Configure Nginx Reverse Proxy** (`/etc/nginx/sites-available/amrid`):
-   ```nginx
-   server {
-       server_name amridpublicschool.com www.amridpublicschool.com;
-       client_max_body_size 30M;
-
-       location / {
-           proxy_pass http://127.0.0.1:8000;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection 'upgrade';
-           proxy_set_header Host $host;
-           proxy_set_header X-Real-IP $remote_addr;
-           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-           proxy_set_header X-Forwarded-Proto $scheme;
-           proxy_cache_bypass $http_upgrade;
-       }
-   }
-   ```
-   Enable the site and install SSL via Let's Encrypt Certbot:
-   ```bash
-   sudo ln -s /etc/nginx/sites-available/amrid /etc/nginx/sites-enabled/
-   sudo nginx -t && sudo systemctl reload nginx
-   sudo apt install -y certbot python3-certbot-nginx
-   sudo certbot --nginx -d amridpublicschool.com -d www.amridpublicschool.com
-   ```
+Proxy Nginx on port `80`/`443` to `http://127.0.0.1:8000` with `client_max_body_size 30M;` and enable SSL with `certbot --nginx`.
 
 ---
 
-## 6. CORS & Cookie Configuration
+## 6. CORS & Authentication Tokens
 
-- **Same-Domain Deployments** (Option A or C):
-  - Frontend and Backend share the same domain name.
-  - Cookies are sent natively as `SameSite=Lax`.
-  - Zero cross-origin header issues.
-- **Cross-Domain Deployments** (Option B):
-  - In `api-routes.js`, when running across separate domains, the server sets `SameSite=None` and `Secure=true`.
-  - In `admin.js`, every request includes `credentials: 'include'`.
-  - Furthermore, `admin.js` automatically attaches the token via the `Authorization: Bearer <token>` header, ensuring reliable authentication even on browsers (like Safari) that restrict cross-site cookies.
+- **Same-Domain (Option A / C)**: Cookies use `SameSite=Lax`.
+- **Cross-Domain (Option B)**: Express automatically sets `SameSite=None; Secure` in production, and the React API client stores and sends `Authorization: Bearer <token>` so `/admin` stays logged in reliably even if third-party cookies are blocked by mobile browsers or Safari.
 
 ---
 
-## 7. Admin Portal Authentication Setup
+## 7. Post-Deployment Verification Checklist
 
-1. The Admin Portal is accessed at:
-   ```text
-   https://yourdomain.com/admin
-   ```
-2. By default (in local development), credentials are configured in `.env`.
-3. In production, configure:
-   - `ADMIN_USERNAME`: e.g. `Azmi` or `principal`
-   - `ADMIN_PASSWORD`: a strong password (minimum 10 characters)
-4. The system automatically creates a bcrypt hash upon server launch and verifies logins securely.
-5. All sensitive management actions (editing content, uploading media, viewing admissions, deleting messages) are protected by JWT authentication middleware and rate limiting.
-
----
-
-## 8. Media & File Upload Storage
-
-- Uploads are saved into `public/uploads/` and mirrored to `dist/uploads/`.
-- All uploads are strictly validated:
-  - Allowed extensions: `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.mp4`, `.webm`, `.pdf`
-  - Allowed MIME types: `image/*`, `video/mp4`, `video/webm`, `application/pdf`
-  - Max upload size: `25 MB`
-  - Sanitized filenames prevent directory traversal attacks.
-- If deploying to hosting platforms with ephemeral storage (e.g. Render free tier restarts disk), attach a Render **Persistent Disk** mounted at `/public/uploads` or configure Cloudinary credentials in `.env`.
-
----
-
-## 9. Official WhatsApp & SMS Notifications
-
-When a parent submits an admission enquiry, the server automatically formats and delivers an alert to both the Director and Principal.
-
-### A. Meta WhatsApp Cloud API (Recommended for WhatsApp):
-1. Sign up at [developers.facebook.com](https://developers.facebook.com/).
-2. Create an App → Choose **Business** → Add **WhatsApp**.
-3. In the WhatsApp dashboard, copy your:
-   - **System User Access Token** → set as `WHATSAPP_ACCESS_TOKEN`
-   - **Phone Number ID** → set as `WHATSAPP_PHONE_NUMBER_ID`
-4. Set recipient numbers in `DIRECTOR_PHONE` and `PRINCIPAL_PHONE`.
-
-### B. Twilio (Alternative for SMS & WhatsApp):
-1. Create an account at [twilio.com](https://www.twilio.com/).
-2. Copy your **Account SID** and **Auth Token**.
-3. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER`.
-
-> If credentials are not set, notifications are safely skipped with an informative log and will **never crash the server or disrupt enquiries**.
-
----
-
-## 10. Custom Domain & SSL Configuration
-
-1. In your domain registrar (GoDaddy, Namecheap, Cloudflare, Hostinger):
-   - Add a **CNAME Record**:
-     - Host: `www`
-     - Value: your deployment address (e.g., `amrid-public-school.onrender.com`)
-   - Add an **A Record** (for root apex domain):
-     - Host: `@`
-     - Value: your hosting provider's assigned IP address (e.g., Render or Cloudflare IP).
-2. Enable automatic SSL in your hosting provider's dashboard (Render and Railway provide free automatic SSL certificates via Let's Encrypt).
-
----
-
-## 11. Post-Deployment Verification Checklist
-
-After deploying, verify the following:
-
-1. **Homepage**:
-   - Open `https://yourdomain.com` → verify images, fonts, and styling render properly.
-2. **Health Check**:
-   - Open `https://yourdomain.com/api/health` → verify status is `ok` and database is connected.
-3. **Public Forms**:
-   - Submit a test Admission Enquiry → verify success banner appears.
-   - Submit a test Contact Message → verify success banner appears.
-4. **Admin Portal**:
-   - Open `https://yourdomain.com/admin` → verify login screen appears.
-   - Log in with your production credentials → verify dashboard loads.
-   - Go to **Admissions** → verify the test enquiry is visible.
-   - Add a test note or update status to **Contacted**.
-   - Go to **Media Library** → test uploading an image.
-   - Go to **Notices / Events** → test creating a notice and saving changes.
-   - Click **Logout** → verify secure sign-out.
+1. Open `https://your-domain/` → confirm public pages load smoothly and Hero Carousel images display from Cloudinary.
+2. Open `https://your-backend-domain/api/health` → confirm `"status": "ok"` and `"dbConnected": true`.
+3. Submit a test Admission Enquiry and Contact Message → confirm persistence in Admin and email delivery via Nodemailer.
+4. Open `https://your-domain/admin` → log in, inspect Admissions & Notices, test saving a notice, and upload a test image to Media Library (Cloudinary).

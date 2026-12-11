@@ -34,7 +34,7 @@ export function login(req, res) {
   rateLimitStore.delete(ip);
 
   const token = jwt.sign({ username: validUsername }, jwtSecret, { expiresIn: '1d' });
-  res.cookie('token', token, getCookieOptions());
+  res.cookie('token', token, getCookieOptions(req));
 
   res.json({
     success: true,
@@ -45,7 +45,7 @@ export function login(req, res) {
 }
 
 export function logout(req, res) {
-  res.clearCookie('token', getCookieOptions());
+  res.clearCookie('token', getCookieOptions(req));
   res.json({ success: true, message: 'Logged out successfully.' });
 }
 

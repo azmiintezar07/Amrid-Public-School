@@ -31,27 +31,38 @@ export function createApp() {
     next();
   });
 
-  const corsOptions = {
-    origin(origin, callback) {
-      if (!origin) return callback(null, true);
-      const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-      if (!isProd && isLocalhost) return callback(null, true);
-      if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) return callback(null, true);
-      if (!isProd && allowedOrigins.length === 0) return callback(null, true);
-      callback(new Error(`CORS blocked: Origin '${origin}' is not allowed.`));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  const corsDelegate = (req, callback) => {
+    const origin = (req.headers.origin || '').replace(/\/$/, '');
+    const host = req.get('host');
+    const isSameOrigin = Boolean(origin && host && origin === `${req.protocol}://${host}`);
+    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+    const allowed =
+      !origin ||
+      isSameOrigin ||
+      (!isProd && isLocalhost) ||
+      allowedOrigins.includes(origin) ||
+      allowedOrigins.includes('*') ||
+      (!isProd && allowedOrigins.length === 0);
+
+    callback(null, {
+      origin: allowed,
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+    });
   };
 
-  app.use(cors(corsOptions));
+  app.use(cors(corsDelegate));
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());
 
-  // Mount MVC API router
+  // Mount MVC API router and handle unmatched /api/* cleanly as JSON
   app.use('/api', apiRouter);
+  app.use('/api', (req, res) => {
+    res.status(404).json({ success: false, message: 'API endpoint not found.' });
+  });
 
   // Serve built React frontend if present, otherwise return clean API status
   if (fs.existsSync(FRONTEND_DIST_DIR)) {

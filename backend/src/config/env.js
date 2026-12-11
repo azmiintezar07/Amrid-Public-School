@@ -34,10 +34,20 @@ export function getEnvConfig() {
   const isProd = process.env.NODE_ENV === 'production';
   const port = Number(process.env.PORT) || 8000;
 
-  const allowedOrigins = (process.env.FRONTEND_URL || '')
-    .split(',')
-    .map((u) => u.trim().replace(/\/$/, ''))
-    .filter(Boolean);
+  const rawOrigins = [
+    process.env.FRONTEND_URL || '',
+    process.env.RENDER_EXTERNAL_URL || '',
+    process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : ''
+  ].join(',');
+
+  const allowedOrigins = Array.from(
+    new Set(
+      rawOrigins
+        .split(',')
+        .map((u) => u.trim().replace(/\/$/, ''))
+        .filter(Boolean)
+    )
+  );
 
   return {
     isProd,

@@ -5,14 +5,19 @@
 import jwt from 'jsonwebtoken';
 import { getAdminAuthConfig, getEnvConfig } from '../config/env.js';
 
-export function getCookieOptions() {
+export function getCookieOptions(req) {
   const { isProd, allowedOrigins } = getEnvConfig();
-  const isCrossOrigin = allowedOrigins.some((u) => !u.includes('localhost') && !u.includes('127.0.0.1'));
+  const requestHost = req?.get?.('host') || '';
+  const originHeader = (req?.headers?.origin || '').replace(/\/$/, '');
+  const isCrossOrigin = originHeader
+    ? Boolean(requestHost && !originHeader.endsWith(`://${requestHost}`))
+    : allowedOrigins.some((u) => !u.includes('localhost') && !u.includes('127.0.0.1'));
+  const isHttps = req ? Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https') : isProd;
 
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd && isCrossOrigin ? 'none' : 'lax',
+    secure: isProd && isHttps,
+    sameSite: isProd && isCrossOrigin && isHttps ? 'none' : 'lax',
     maxAge: 24 * 60 * 60 * 1000
   };
 }

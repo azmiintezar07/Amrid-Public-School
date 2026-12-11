@@ -102,7 +102,7 @@ Uses the root [`package.json`](./package.json) and [`render.yaml`](./render.yaml
 2. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service**) and select your repository.
 3. Render reads `render.yaml` automatically (`Build Command: npm run build`, `Start Command: npm start`, `Health Check: /api/health`).
 4. Add the environment variables (`MONGODB_URI`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `CLOUDINARY_*`, `SMTP_*`, `FRONTEND_URL` set to your Render URL).
-5. Deploy and open `/api/health` to confirm `"dbConnected": true`.
+5. Deploy and open `/api/health` to confirm `"status": "ok"` and `"database": { "connected": true }`.
 
 > Note: Render's Free Web Service spins down after 15 minutes of inactivity (~30–50s wake-up on the first request). Paid Starter plans (~$7/mo) or Railway eliminate cold starts.
 
@@ -155,6 +155,6 @@ Proxy Nginx on port `80`/`443` to `http://127.0.0.1:8000` with `client_max_body_
 ## 7. Post-Deployment Verification Checklist
 
 1. Open `https://your-domain/` → confirm public pages load smoothly and Hero Carousel images display from Cloudinary.
-2. Open `https://your-backend-domain/api/health` → confirm `"status": "ok"` and `"dbConnected": true`.
+2. Open `https://your-backend-domain/api/health` → confirm `"status": "ok"` and `"database": { "connected": true }`.
 3. Submit a test Admission Enquiry and Contact Message → confirm persistence in Admin and email delivery via Nodemailer.
 4. Open `https://your-domain/admin` → log in, inspect Admissions & Notices, test saving a notice, and upload a test image to Media Library (Cloudinary).

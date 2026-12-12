@@ -57,22 +57,28 @@ export function broadcastSubmissionsSync() {
 }
 
 export async function apiFetch(endpoint, options = {}) {
+  const { skipAuthRedirect = false, ...fetchOptions } = options;
   const url = getApiUrl(endpoint);
   const token = getStoredToken();
 
-  const headers = { ...(options.headers || {}) };
+  const headers = { ...(fetchOptions.headers || {}) };
   if (token && !headers.Authorization && !headers.authorization) {
     headers.Authorization = `Bearer ${token}`;
   }
 
   const response = await fetch(url, {
     cache: 'no-store',
-    ...options,
+    ...fetchOptions,
     credentials: 'include',
     headers
   });
 
-  if ((response.status === 401 || response.status === 403) && endpoint !== '/api/login' && endpoint !== '/api/check-session') {
+  const isAuthBypassPath =
+    endpoint === '/api/login' ||
+    endpoint === '/api/check-session' ||
+    endpoint.startsWith('/api/forgot-password/');
+
+  if ((response.status === 401 || response.status === 403) && !skipAuthRedirect && !isAuthBypassPath) {
     clearStoredToken();
     window.dispatchEvent(new CustomEvent('aps:unauthorized'));
   }

@@ -23,6 +23,7 @@ export default function AdminSecurityTab({ showToast }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [formStatus, setFormStatus] = useState(null); // { type: 'error' | 'success', text: string }
 
   useEffect(() => {
     let active = true;
@@ -54,21 +55,30 @@ export default function AdminSecurityTab({ showToast }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormStatus(null);
     if (!currentPassword.trim()) {
-      showToast('Please enter your current password to verify changes.', 'error');
+      const msg = 'Please enter your current password to verify changes.';
+      setFormStatus({ type: 'error', text: msg });
+      showToast(msg, 'error');
       return;
     }
     if (newUsername.trim() && newUsername.trim().length < 3) {
-      showToast('Admin username must be at least 3 characters.', 'error');
+      const msg = 'Admin username must be at least 3 characters.';
+      setFormStatus({ type: 'error', text: msg });
+      showToast(msg, 'error');
       return;
     }
     if (newPassword.trim()) {
       if (newPassword.trim().length < 8) {
-        showToast('New password must be at least 8 characters.', 'error');
+        const msg = 'New password must be at least 8 characters.';
+        setFormStatus({ type: 'error', text: msg });
+        showToast(msg, 'error');
         return;
       }
       if (newPassword !== confirmPassword) {
-        showToast('New password and confirmation do not match.', 'error');
+        const msg = 'New password and confirmation do not match.';
+        setFormStatus({ type: 'error', text: msg });
+        showToast(msg, 'error');
         return;
       }
     }
@@ -77,6 +87,7 @@ export default function AdminSecurityTab({ showToast }) {
     try {
       const res = await apiFetch('/api/admin/credentials', {
         method: 'PUT',
+        skipAuthRedirect: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           currentPassword: currentPassword.trim(),
@@ -98,12 +109,18 @@ export default function AdminSecurityTab({ showToast }) {
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        showToast(data.message || 'Admin credentials updated successfully!', 'success');
+        const okMsg = data.message || 'Admin credentials updated successfully!';
+        setFormStatus({ type: 'success', text: okMsg });
+        showToast(okMsg, 'success');
       } else {
-        showToast(data.message || 'Could not update credentials.', 'error');
+        const errMsg = data.message || 'Could not update credentials.';
+        setFormStatus({ type: 'error', text: errMsg });
+        showToast(errMsg, 'error');
       }
     } catch {
-      showToast('Network error updating admin credentials.', 'error');
+      const netMsg = 'Network error updating admin credentials.';
+      setFormStatus({ type: 'error', text: netMsg });
+      showToast(netMsg, 'error');
     } finally {
       setSaving(false);
     }
@@ -149,6 +166,16 @@ export default function AdminSecurityTab({ showToast }) {
 
       <form className="edit-form-panel" onSubmit={handleSubmit}>
         <h2 className="section-heading">Update Admin Credentials</h2>
+
+        {formStatus && (
+          <div
+            className={`login-alert ${formStatus.type === 'success' ? 'success' : 'error'} compact-alert`}
+            role={formStatus.type === 'error' ? 'alert' : 'status'}
+            style={{ display: 'block' }}
+          >
+            {formStatus.text}
+          </div>
+        )}
 
         <div className="form-row">
           <div className="form-group col-6">

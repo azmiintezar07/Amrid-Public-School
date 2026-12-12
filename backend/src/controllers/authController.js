@@ -437,7 +437,7 @@ export async function updateAdminCredentials(req, res) {
 
     const resolved = await resolveActiveAdminCredentials();
     if (!bcrypt.compareSync(currentPassword, resolved.passwordHash)) {
-      return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+      return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
     }
 
     const dbStatus = getDatabaseStatus();

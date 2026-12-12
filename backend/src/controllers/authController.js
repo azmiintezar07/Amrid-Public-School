@@ -203,27 +203,22 @@ export async function requestPasswordReset(req, res) {
   }
 }
 
-export async function resetPasswordWithOtp(req, res) {
+export async function verifyPasswordResetOtp(req, res) {
   try {
     const email = sanitizeText(req.body?.email, 160).toLowerCase();
     const otp = sanitizeText(req.body?.otp, 12).replace(/\s+/g, '');
-    const newUsernameRaw = sanitizeText(req.body?.newUsername, 60);
-    const newPassword = String(req.body?.newPassword || '').trim();
 
     if (!isValidEmailFormat(email)) {
       return res.status(400).json({ success: false, message: 'Valid registered email is required.' });
     }
     if (!/^[0-9]{6}$/.test(otp)) {
-      return res.status(400).json({ success: false, message: 'Please enter the 6-digit verification code.' });
-    }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters long.' });
-    }
-    if (newUsernameRaw && newUsernameRaw.length < 3) {
-      return res.status(400).json({ success: false, message: 'Username must be at least 3 characters long.' });
+      return res.status(400).json({ success: false, message: 'Enter the 6-digit verification code.' });
     }
 
     const resolved = await resolveActiveAdminCredentials();
+    if (!getDatabaseStatus().isMongoConnected) {
+      return res.status(503).json({ success: false, message: 'Database is temporarily unavailable.' });
+    }
     const account = await AdminAccount.findOne({ key: 'primary_admin' });
 
     if (!account || !account.resetOtpHash || !account.resetOtpExpiresAt || !resolved.authorizedEmails.includes(email)) {
@@ -235,7 +230,7 @@ export async function resetPasswordWithOtp(req, res) {
       account.resetOtpExpiresAt = null;
       account.resetOtpAttempts = 0;
       await account.save();
-      return res.status(400).json({ success: false, message: 'Verification code expired. Please request a new code.' });
+      return res.status(400).json({ success: false, message: 'Verification code expired. Request a new code.' });
     }
 
     if ((account.resetOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
@@ -258,15 +253,128 @@ export async function resetPasswordWithOtp(req, res) {
         success: false,
         message:
           remaining > 0
-            ? `Invalid verification code (${remaining} attempt${remaining === 1 ? '' : 's'} remaining).`
-            : 'Verification code invalidated after too many wrong attempts. Request a new code.'
+            ? `Incorrect code (${remaining} attempt${remaining === 1 ? '' : 's'} remaining).`
+            : 'Code invalidated after too many wrong attempts. Request a new code.'
       });
+    }
+
+    if (!resolved.jwtSecret) {
+      return res.status(500).json({ success: false, message: 'Server configuration error: JWT_SECRET not set.' });
+    }
+
+    const resetNonce = crypto.randomBytes(16).toString('hex');
+    account.resetOtpHash = bcrypt.hashSync(resetNonce, 10);
+    account.resetOtpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
+    account.resetOtpAttempts = 0;
+    await account.save();
+
+    const resetToken = jwt.sign(
+      { purpose: 'password_reset', email, nonce: resetNonce },
+      resolved.jwtSecret,
+      { expiresIn: '10m' }
+    );
+
+    res.json({
+      success: true,
+      resetToken,
+      username: account.username || resolved.username,
+      message: 'Code verified.'
+    });
+  } catch (err) {
+    console.error('[AUTH] OTP verify error:', err.message);
+    res.status(500).json({ success: false, message: 'Failed to verify code.' });
+  }
+}
+
+export async function resetPasswordWithOtp(req, res) {
+  try {
+    const resetToken = sanitizeText(req.body?.resetToken, 600);
+    const emailInput = sanitizeText(req.body?.email, 160).toLowerCase();
+    const otp = sanitizeText(req.body?.otp, 12).replace(/\s+/g, '');
+    const newUsernameRaw = sanitizeText(req.body?.newUsername, 60);
+    const newPassword = String(req.body?.newPassword || '').trim();
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters long.' });
+    }
+    if (newUsernameRaw && newUsernameRaw.length < 3) {
+      return res.status(400).json({ success: false, message: 'Username must be at least 3 characters long.' });
+    }
+
+    const resolved = await resolveActiveAdminCredentials();
+    if (!getDatabaseStatus().isMongoConnected) {
+      return res.status(503).json({ success: false, message: 'Database is temporarily unavailable.' });
+    }
+    const account = await AdminAccount.findOne({ key: 'primary_admin' });
+    let verifiedEmail = '';
+
+    if (resetToken) {
+      if (!resolved.jwtSecret) {
+        return res.status(500).json({ success: false, message: 'Server configuration error: JWT_SECRET not set.' });
+      }
+      let decoded;
+      try {
+        decoded = jwt.verify(resetToken, resolved.jwtSecret);
+      } catch {
+        return res.status(401).json({ success: false, message: 'Verification session expired. Please request a new code.' });
+      }
+      verifiedEmail = String(decoded?.email || '').toLowerCase();
+      if (
+        decoded?.purpose !== 'password_reset' ||
+        !account ||
+        !account.resetOtpHash ||
+        !account.resetOtpExpiresAt ||
+        Date.now() > new Date(account.resetOtpExpiresAt).getTime() ||
+        !bcrypt.compareSync(String(decoded?.nonce || ''), account.resetOtpHash)
+      ) {
+        return res.status(401).json({ success: false, message: 'Verification session invalid or already used.' });
+      }
+    } else {
+      if (!isValidEmailFormat(emailInput)) {
+        return res.status(400).json({ success: false, message: 'Valid registered email is required.' });
+      }
+      if (!/^[0-9]{6}$/.test(otp)) {
+        return res.status(400).json({ success: false, message: 'Please enter the 6-digit verification code.' });
+      }
+      if (!account || !account.resetOtpHash || !account.resetOtpExpiresAt || !resolved.authorizedEmails.includes(emailInput)) {
+        return res.status(400).json({ success: false, message: 'No active reset request found. Request a new code.' });
+      }
+      if (Date.now() > new Date(account.resetOtpExpiresAt).getTime()) {
+        account.resetOtpHash = null;
+        account.resetOtpExpiresAt = null;
+        account.resetOtpAttempts = 0;
+        await account.save();
+        return res.status(400).json({ success: false, message: 'Verification code expired. Please request a new code.' });
+      }
+      if ((account.resetOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many invalid attempts. Please request a new verification code.'
+        });
+      }
+      if (!bcrypt.compareSync(otp, account.resetOtpHash)) {
+        account.resetOtpAttempts = (account.resetOtpAttempts || 0) + 1;
+        if (account.resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
+          account.resetOtpHash = null;
+          account.resetOtpExpiresAt = null;
+        }
+        await account.save();
+        const remaining = Math.max(0, MAX_OTP_ATTEMPTS - account.resetOtpAttempts);
+        return res.status(401).json({
+          success: false,
+          message:
+            remaining > 0
+              ? `Invalid verification code (${remaining} attempt${remaining === 1 ? '' : 's'} remaining).`
+              : 'Verification code invalidated after too many wrong attempts. Request a new code.'
+        });
+      }
+      verifiedEmail = emailInput;
     }
 
     const nextUsername = newUsernameRaw || account.username || resolved.username;
     account.username = nextUsername;
     account.passwordHash = bcrypt.hashSync(newPassword, 10);
-    account.email = email;
+    account.email = verifiedEmail;
     account.resetOtpHash = null;
     account.resetOtpExpiresAt = null;
     account.resetOtpAttempts = 0;
@@ -274,7 +382,7 @@ export async function resetPasswordWithOtp(req, res) {
     await account.save();
 
     await sendAdminCredentialsChangedEmail({
-      to: email,
+      to: verifiedEmail,
       username: nextUsername,
       updatedBy: 'Email OTP Password Reset'
     });
@@ -290,8 +398,8 @@ export async function resetPasswordWithOtp(req, res) {
       success: true,
       token,
       username: nextUsername,
-      email,
-      message: 'Password and admin credentials updated successfully.'
+      email: verifiedEmail,
+      message: 'Password updated successfully.'
     });
   } catch (err) {
     console.error('[AUTH] OTP reset verification error:', err.message);

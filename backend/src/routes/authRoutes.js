@@ -7,6 +7,7 @@ import {
   logout,
   checkSession,
   requestPasswordReset,
+  verifyPasswordResetOtp,
   resetPasswordWithOtp,
   getAdminCredentials,
   updateAdminCredentials
@@ -30,8 +31,13 @@ router.post(
   requestPasswordReset
 );
 router.post(
-  '/forgot-password/reset',
+  '/forgot-password/verify',
   rateLimiter(10, 15 * 60 * 1000, 'Too many verification attempts. Please wait 15 minutes before trying again.'),
+  verifyPasswordResetOtp
+);
+router.post(
+  '/forgot-password/reset',
+  rateLimiter(10, 15 * 60 * 1000, 'Too many password reset attempts. Please wait 15 minutes before trying again.'),
   resetPasswordWithOtp
 );
 

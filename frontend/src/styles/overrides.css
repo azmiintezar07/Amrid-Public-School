@@ -4974,6 +4974,159 @@ dialog.native-dialog.dev-contact-dialog[open] {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+.admin-scope .login-card.is-recovery-compact {
+  max-width: 420px;
+  padding: 32px 30px 28px;
+}
+
+.admin-scope .compact-alert {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+}
+
+.admin-scope .recovery-header {
+  margin-bottom: 20px;
+}
+
+.admin-scope .recovery-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.admin-scope .recovery-mini-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.admin-scope .recovery-brand-row span {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--text-medium);
+}
+
+.admin-scope .recovery-step-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.admin-scope .recovery-step-bar span {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  transition: background-color 0.22s ease;
+}
+
+.admin-scope .recovery-step-bar span.is-active {
+  background: #1d4ed8;
+}
+
+[data-theme='dark'] .admin-scope .recovery-step-bar span.is-active {
+  background: #e8bd68;
+}
+
+.admin-scope .recovery-header h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--text-dark);
+}
+
+.admin-scope .recovery-subtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-medium);
+}
+
+[data-theme='dark'] .admin-scope .recovery-header h2 {
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .admin-scope .recovery-subtitle {
+  color: #cbd5e1;
+}
+
+.admin-scope .recovery-form .form-group {
+  margin-bottom: 16px;
+}
+
+.admin-scope .otp-boxes-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 20px;
+}
+
+.admin-scope .otp-digit-box {
+  width: 100%;
+  height: 52px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-dark);
+  background: #f8fafc;
+  border: 1.5px solid var(--border-color);
+  border-radius: 10px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.admin-scope .otp-digit-box:focus {
+  outline: none;
+  border-color: #1d4ed8;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.admin-scope .otp-digit-box.is-filled {
+  border-color: #10243a;
+}
+
+[data-theme='dark'] .admin-scope .otp-digit-box {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .admin-scope .otp-digit-box:focus {
+  border-color: #e8bd68;
+  box-shadow: 0 0 0 3px rgba(232, 189, 104, 0.18);
+}
+
+[data-theme='dark'] .admin-scope .otp-digit-box.is-filled {
+  border-color: rgba(232, 189, 104, 0.65);
+}
+
+.admin-scope .recovery-links-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+@media (max-width: 440px) {
+  .admin-scope .login-card.is-recovery-compact {
+    padding: 24px 18px 22px;
+  }
+  .admin-scope .otp-boxes-row {
+    gap: 6px;
+  }
+  .admin-scope .otp-digit-box {
+    height: 46px;
+    font-size: 19px;
+  }
+}
+
 .admin-scope .security-meta-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

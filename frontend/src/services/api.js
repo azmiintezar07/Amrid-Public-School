@@ -43,6 +43,19 @@ export function broadcastContentSync() {
   } catch {}
 }
 
+export function broadcastSubmissionsSync() {
+  try {
+    localStorage.setItem('aps_submissions_updated_at', String(Date.now()));
+  } catch {}
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('aps_submissions_sync');
+      ch.postMessage({ type: 'submissions_updated', at: Date.now() });
+      ch.close();
+    }
+  } catch {}
+}
+
 export async function apiFetch(endpoint, options = {}) {
   const url = getApiUrl(endpoint);
   const token = getStoredToken();
@@ -86,6 +99,7 @@ export async function submitAdmissionEnquiry(payload) {
   if (!res.ok && data.success === undefined) {
     return { success: false, message: data.message || 'Server error submitting admission enquiry.' };
   }
+  if (data.success) broadcastSubmissionsSync();
   return data;
 }
 
@@ -100,5 +114,6 @@ export async function submitContactMessage(payload) {
   if (!res.ok && data.success === undefined) {
     return { success: false, message: data.message || 'Server error sending contact message.' };
   }
+  if (data.success) broadcastSubmissionsSync();
   return data;
 }

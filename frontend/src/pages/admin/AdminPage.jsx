@@ -86,6 +86,9 @@ export default function AdminPage() {
   const [devModalOpen, setDevModalOpen] = useState(false);
   const pendingSavesRef = useRef(0);
   const saveSeqRef = useRef(0);
+  const pollInFlightRef = useRef(false);
+  const knownEnquiryIdsRef = useRef(null);
+  const knownMessageIdsRef = useRef(null);
 
   useEffect(() => {
     document.title = 'Admin Dashboard | AMRID PUBLIC SCHOOL';
@@ -118,12 +121,38 @@ export default function AdminPage() {
     setConfirmState({ message, onConfirm });
   }, []);
 
-  const refreshSubmissions = useCallback(async () => {
+  const refreshSubmissions = useCallback(async ({ announceNew = false } = {}) => {
     const res = await apiFetch('/api/submissions');
     if (!res.ok) return;
     const data = await res.json();
-    setSubmissionData({ enquiries: data.enquiries || [], messages: data.messages || [] });
-  }, []);
+    const enquiries = data.enquiries || [];
+    const messages = data.messages || [];
+
+    if (announceNew && knownEnquiryIdsRef.current && knownMessageIdsRef.current) {
+      const freshEnq = enquiries.filter((e) => !knownEnquiryIdsRef.current.has(e.id));
+      const freshMsg = messages.filter((m) => !knownMessageIdsRef.current.has(m.id));
+      if (freshEnq.length > 0) {
+        showToast(
+          freshEnq.length === 1
+            ? `New admission enquiry received: ${freshEnq[0].student_name}`
+            : `${freshEnq.length} new admission enquiries received`,
+          'info'
+        );
+      }
+      if (freshMsg.length > 0) {
+        showToast(
+          freshMsg.length === 1
+            ? `New contact message from ${freshMsg[0].name}`
+            : `${freshMsg.length} new contact messages received`,
+          'info'
+        );
+      }
+    }
+
+    knownEnquiryIdsRef.current = new Set(enquiries.map((e) => e.id));
+    knownMessageIdsRef.current = new Set(messages.map((m) => m.id));
+    setSubmissionData({ enquiries, messages });
+  }, [showToast]);
 
   const refreshNotifications = useCallback(async () => {
     const res = await apiFetch('/api/notifications/history');
@@ -140,57 +169,86 @@ export default function AdminPage() {
   }, []);
 
   const syncLiveAdminData = useCallback(
-    async (tabId, { includeContent = false, includeMedia = false } = {}) => {
-      if (!authenticated) return;
-      const tasks = [];
-      if (tabId === 'dashboard' || tabId === 'enquiries' || tabId === 'messages') {
-        tasks.push(refreshSubmissions(), refreshNotifications());
+    async (tabId, { includeContent = false, includeMedia = false, announceNew = true } = {}) => {
+      if (!authenticated || pollInFlightRef.current) return;
+      pollInFlightRef.current = true;
+      try {
+        const tasks = [refreshSubmissions({ announceNew }), refreshNotifications()];
+        if (includeMedia || tabId === 'media-library') {
+          tasks.push(refreshMedia());
+        }
+        if (includeContent && pendingSavesRef.current === 0) {
+          tasks.push(refreshContent({ force: true }));
+        }
+        await Promise.allSettled(tasks);
+      } finally {
+        pollInFlightRef.current = false;
       }
-      if (includeMedia || tabId === 'media-library') {
-        tasks.push(refreshMedia());
-      }
-      if (includeContent && pendingSavesRef.current === 0) {
-        tasks.push(refreshContent({ force: true }));
-      }
-      if (tasks.length === 0 && pendingSavesRef.current === 0) {
-        tasks.push(refreshContent({ force: true }));
-      }
-      await Promise.allSettled(tasks);
     },
     [authenticated, refreshContent, refreshSubmissions, refreshNotifications, refreshMedia]
   );
 
   useEffect(() => {
-    if (!authenticated) return;
-    Promise.all([refreshContent({ force: true }), refreshSubmissions(), refreshNotifications(), refreshMedia()]).catch(() =>
-      showToast('Failed to load some dashboard data.', 'error')
-    );
+    if (!authenticated) {
+      knownEnquiryIdsRef.current = null;
+      knownMessageIdsRef.current = null;
+      return;
+    }
+    Promise.all([
+      refreshContent({ force: true }),
+      refreshSubmissions({ announceNew: false }),
+      refreshNotifications(),
+      refreshMedia()
+    ]).catch(() => showToast('Failed to load some dashboard data.', 'error'));
   }, [authenticated, refreshContent, refreshSubmissions, refreshNotifications, refreshMedia, showToast]);
 
-  // Auto-sync live data whenever switching tabs, refocusing window, or every 10s while visible
+  // Auto-sync live submissions, email logs, and CMS content across all Admin tabs (5s polling + cross-tab events)
   useEffect(() => {
     if (!authenticated) return;
     syncLiveAdminData(activeTab, {
       includeContent: activeTab !== 'enquiries' && activeTab !== 'messages',
-      includeMedia: activeTab === 'media-library' || activeTab === 'gallery' || activeTab === 'homepage' || activeTab === 'school-info'
+      includeMedia: activeTab === 'media-library' || activeTab === 'gallery' || activeTab === 'homepage' || activeTab === 'school-info',
+      announceNew: true
     });
+
+    let subChannel = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        subChannel = new BroadcastChannel('aps_submissions_sync');
+        subChannel.onmessage = () => {
+          syncLiveAdminData(activeTab, { announceNew: true });
+        };
+      }
+    } catch {}
+
+    const onStorage = (e) => {
+      if (e.key === 'aps_submissions_updated_at') {
+        syncLiveAdminData(activeTab, { announceNew: true });
+      }
+    };
 
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
-        syncLiveAdminData(activeTab, { includeContent: true });
+        syncLiveAdminData(activeTab, { includeContent: true, announceNew: true });
       }
     };
 
     const intervalId = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        syncLiveAdminData(activeTab, { includeContent: pendingSavesRef.current === 0 });
+        syncLiveAdminData(activeTab, {
+          includeContent: pendingSavesRef.current === 0,
+          announceNew: true
+        });
       }
-    }, 10000);
+    }, 5000);
 
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
     return () => {
       clearInterval(intervalId);
+      if (subChannel) subChannel.close();
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
     };

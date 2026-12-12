@@ -95,7 +95,15 @@ export default function AdminPage() {
 
   useEffect(() => {
     document.title = 'Admin Dashboard | AMRID PUBLIC SCHOOL';
+    const robotsMeta = document.head.querySelector('meta[name="robots"]');
+    const prevRobots = robotsMeta ? robotsMeta.getAttribute('content') : null;
+    if (robotsMeta) {
+      robotsMeta.setAttribute('content', 'noindex, nofollow');
+    }
     return () => {
+      if (robotsMeta && prevRobots) {
+        robotsMeta.setAttribute('content', prevRobots);
+      }
       toastTimersRef.current.forEach((timerId) => clearTimeout(timerId));
       toastTimersRef.current.clear();
     };

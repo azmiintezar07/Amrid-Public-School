@@ -8,17 +8,75 @@ import SlidingStage from '../../components/common/SlidingStage';
 import RevealScope from '../../components/common/RevealScope';
 import { useContent } from '../../context/ContentContext';
 
-const PAGE_TITLES = {
-  '/': 'AMRID PUBLIC SCHOOL | Nursery to Class 8 School in Purnia, Bihar',
-  '/about': 'About Us | AMRID PUBLIC SCHOOL - Values, Discipline & Care',
-  '/leadership': 'School Leadership | AMRID PUBLIC SCHOOL',
-  '/faculty': 'Faculty & Staff | AMRID PUBLIC SCHOOL',
-  '/facilities': 'Campus Facilities & Hostels | AMRID PUBLIC SCHOOL',
-  '/gallery': 'School Gallery & Campus Life | AMRID PUBLIC SCHOOL',
-  '/admissions': 'Admissions 2026–27 | AMRID PUBLIC SCHOOL',
-  '/apply': 'Apply for Admission | AMRID PUBLIC SCHOOL',
-  '/contact': 'Contact & Campus Location | AMRID PUBLIC SCHOOL'
+const SITE_BASE_URL = 'https://amrid-public-school.pages.dev';
+
+const PAGE_META = {
+  '/': {
+    title: 'AMRID PUBLIC SCHOOL | Nursery to Class 8 School in Baisi, Purnia, Bihar',
+    description:
+      'AMRID PUBLIC SCHOOL (APS) in Fatma Nagar, Mandel, Baisi, Purnia, Bihar. Established 2020, offering Nursery to Class 8 education in English, Hindi & Urdu, foundational Islamic studies, 24/7 CCTV, and separate boys & girls hostels.'
+  },
+  '/about': {
+    title: 'About Us | AMRID PUBLIC SCHOOL — Values, Discipline & Care in Purnia',
+    description:
+      'Learn about AMRID PUBLIC SCHOOL in Baisi, Purnia, Bihar — our mission, trilingual Nursery to Class VIII curriculum, discipline, and Islamic moral education.'
+  },
+  '/leadership': {
+    title: 'School Leadership | AMRID PUBLIC SCHOOL — Director & Principal',
+    description:
+      'Messages from Director Md Danish Raza and Principal Md Noorain Raza of AMRID PUBLIC SCHOOL, Fatma Nagar, Mandel, Baisi, Purnia, Bihar.'
+  },
+  '/faculty': {
+    title: 'Faculty & Staff | AMRID PUBLIC SCHOOL, Baisi, Purnia',
+    description:
+      'Meet our experienced teaching faculty, leadership, and residential hostel care team at AMRID PUBLIC SCHOOL, Purnia, Bihar.'
+  },
+  '/facilities': {
+    title: 'Campus Facilities & Boys/Girls Hostels | AMRID PUBLIC SCHOOL',
+    description:
+      'Explore safe separate boys & girls residential hostels, 24/7 CCTV surveillance, 3-time nutritious meals, smart classrooms, and campus facilities at AMRID PUBLIC SCHOOL.'
+  },
+  '/gallery': {
+    title: 'School Gallery & Campus Life | AMRID PUBLIC SCHOOL, Purnia',
+    description:
+      'View campus photos, interactive classrooms, residential hostel rooms, and school event highlights from AMRID PUBLIC SCHOOL, Baisi, Purnia.'
+  },
+  '/admissions': {
+    title: 'Admissions Open | AMRID PUBLIC SCHOOL — Nursery to Class VIII',
+    description:
+      'Check class eligibility, hostel boarding options, required documents, and admission schedule for AMRID PUBLIC SCHOOL, Baisi, Purnia, Bihar.'
+  },
+  '/apply': {
+    title: 'Apply Online for Admission | AMRID PUBLIC SCHOOL, Purnia',
+    description:
+      'Submit an online admission enquiry for Nursery to Class VIII (Day Scholar or Boys & Girls Hostel) at AMRID PUBLIC SCHOOL, Baisi, Purnia.'
+  },
+  '/contact': {
+    title: 'Contact & Campus Location | AMRID PUBLIC SCHOOL, Baisi, Purnia',
+    description:
+      'Contact AMRID PUBLIC SCHOOL in Fatma Nagar, Mandel, Baisi, Purnia, Bihar via phone, WhatsApp, campus map directions, or direct message.'
+  }
 };
+
+function upsertMeta(attrName, attrValue, contentVal) {
+  let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attrName, attrValue);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', contentVal);
+}
+
+function upsertCanonical(href) {
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'canonical');
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+}
 
 const ROUTE_ORDER = {
   '/': 0,
@@ -61,7 +119,16 @@ export default function PublicLayout() {
     const changed = lastPathRef.current !== pathname;
     lastOrderRef.current = currentOrder;
     lastPathRef.current = pathname;
-    document.title = PAGE_TITLES[pathname] || 'AMRID PUBLIC SCHOOL';
+
+    const meta = PAGE_META[pathname] || PAGE_META['/'];
+    const canonicalUrl = `${SITE_BASE_URL}${pathname === '/' ? '/' : pathname}`;
+    document.title = meta.title;
+    upsertMeta('name', 'description', meta.description);
+    upsertMeta('name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1');
+    upsertMeta('property', 'og:title', meta.title);
+    upsertMeta('property', 'og:description', meta.description);
+    upsertMeta('property', 'og:url', canonicalUrl);
+    upsertCanonical(canonicalUrl);
 
     if (changed) {
       scrollYRef.current = 0;

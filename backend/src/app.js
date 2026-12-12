@@ -10,15 +10,33 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import apiRouter from './routes/index.js';
 import { getEnvConfig } from './config/env.js';
+import { ensureDatabaseConnected } from './config/db.js';
+import { configureCloudinary } from './config/cloudinary.js';
+import { seedDatabaseIfEmpty } from './utils/seedDatabase.js';
 import { errorHandler } from './middleware/errorMiddleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FRONTEND_DIST_DIR = path.resolve(__dirname, '../../frontend/dist');
 
+let seedPromise = null;
+
+async function ensureBackendReady() {
+  const connected = await ensureDatabaseConnected();
+  if (connected && !seedPromise) {
+    seedPromise = seedDatabaseIfEmpty().catch((err) => {
+      seedPromise = null;
+      console.error('[SEED] Initial seed failed:', err.message);
+    });
+  }
+  if (seedPromise) {
+    await seedPromise;
+  }
+}
+
 export function createApp() {
   const app = express();
-  const { isProd, allowedOrigins } = getEnvConfig();
+  configureCloudinary();
 
   app.set('trust proxy', 1);
 
@@ -30,6 +48,7 @@ export function createApp() {
   });
 
   const corsDelegate = (req, callback) => {
+    const { isProd, allowedOrigins } = getEnvConfig();
     const origin = (req.headers.origin || '').replace(/\/$/, '');
     const host = req.get('host');
     const isSameOrigin = Boolean(origin && host && origin === `${req.protocol}://${host}`);
@@ -60,6 +79,13 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());
 
+  // Ensure DB & seed initialization in serverless environments (skip preflight OPTIONS)
+  app.use('/api', async (req, res, next) => {
+    if (req.method === 'OPTIONS') return next();
+    await ensureBackendReady();
+    next();
+  });
+
   // Mount MVC API router and handle unmatched /api/* cleanly as JSON
   app.use('/api', apiRouter);
   app.use('/api', (req, res) => {
@@ -73,6 +99,9 @@ export function createApp() {
       res.sendFile(path.resolve(FRONTEND_DIST_DIR, 'index.html'));
     });
   } else {
+    app.get(['/favicon.ico', '/favicon.png'], (req, res) => {
+      res.status(204).end();
+    });
     app.get('/', (req, res) => {
       res.json({
         success: true,
@@ -86,4 +115,5 @@ export function createApp() {
   return app;
 }
 
-export default createApp;
+const app = createApp();
+export default app;

@@ -28,7 +28,9 @@ if (
   } catch {}
 }
 
-dotenv.config({ path: BACKEND_ENV_PATH });
+if (fs.existsSync(BACKEND_ENV_PATH)) {
+  dotenv.config({ path: BACKEND_ENV_PATH, quiet: true });
+}
 
 export function getEnvConfig() {
   const isProd = process.env.NODE_ENV === 'production';
@@ -38,6 +40,8 @@ export function getEnvConfig() {
     process.env.FRONTEND_URL || '',
     process.env.RENDER_EXTERNAL_URL || '',
     process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : '',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
     'https://amrid-public-school.pages.dev'
   ].join(',');
 
@@ -76,7 +80,9 @@ export function getEnvConfig() {
 
 export function getAdminAuthConfig() {
   try {
-    dotenv.config({ path: BACKEND_ENV_PATH, override: true });
+    if (fs.existsSync(BACKEND_ENV_PATH)) {
+      dotenv.config({ path: BACKEND_ENV_PATH, override: true, quiet: true });
+    }
   } catch {
     // Ignore reload errors
   }

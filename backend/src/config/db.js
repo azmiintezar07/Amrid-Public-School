@@ -39,7 +39,7 @@ function attachConnectionListeners() {
 }
 
 function scheduleReconnect() {
-  if (retryTimer) return;
+  if (process.env.VERCEL || retryTimer) return;
   retryTimer = setTimeout(async () => {
     retryTimer = null;
     if (mongoose.connection.readyState !== 1) {

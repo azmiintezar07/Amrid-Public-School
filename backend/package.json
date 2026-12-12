@@ -3,6 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "description": "Express MVC Backend for AMRID PUBLIC SCHOOL (MongoDB Atlas, Cloudinary, Nodemailer)",
+  "main": "src/app.js",
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useContent } from '../../context/ContentContext';
 
 const DISMISS_KEY = 'aps_install_dismissed_at';
 const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const FALLBACK_SCHOOL_LOGO =
+  'https://res.cloudinary.com/amadnbsn/image/upload/v1796394807/AMRID_PUBLIC_SCHOOL/media-1786798848541-655607772.jpg';
 
 function isMobileEnvironment() {
   if (typeof window === 'undefined') return false;
@@ -27,6 +30,11 @@ function isAlreadyInstalled() {
 }
 
 export default function MobileInstallPrompt() {
+  const { content } = useContent();
+  const school = content?.school_info || {};
+  const logoSrc = school.logo_url || FALLBACK_SCHOOL_LOGO;
+  const schoolName = school.name || 'AMRID PUBLIC SCHOOL';
+
   const [visible, setVisible] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState(() =>
     typeof window !== 'undefined' ? window.__apsInstallPrompt || null : null
@@ -124,15 +132,21 @@ export default function MobileInstallPrompt() {
     >
       <div className="mobile-install-card">
         <div className="mobile-install-main">
-          <img
-            src="/icons/icon-192.png"
-            alt="AMRID Public School App Icon"
-            className="mobile-install-icon"
-            width="48"
-            height="48"
-          />
+          <span className="mobile-install-logo-shell">
+            <img
+              src={logoSrc}
+              alt={`${schoolName} Logo`}
+              className="mobile-install-icon"
+              width="46"
+              height="46"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/icons/icon-192.png';
+              }}
+            />
+          </span>
           <div className="mobile-install-copy">
-            <strong>AMRID PUBLIC SCHOOL</strong>
+            <strong>{schoolName}</strong>
             <span>Install app for faster access &amp; updates</span>
           </div>
           <button

@@ -5211,13 +5211,27 @@ dialog.native-dialog.dev-contact-dialog[open] {
   gap: 12px;
 }
 
-.mobile-install-icon {
-  width: 46px;
-  height: 46px;
+.mobile-install-logo-shell {
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
-  object-fit: cover;
-  border: 1.5px solid rgba(232, 189, 104, 0.65);
+  padding: 2px;
+  background: #ffffff;
+  border: 1.5px solid rgba(232, 189, 104, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(2, 10, 22, 0.3);
+}
+
+.mobile-install-icon {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  object-fit: cover;
+  display: block;
 }
 
 .mobile-install-copy {

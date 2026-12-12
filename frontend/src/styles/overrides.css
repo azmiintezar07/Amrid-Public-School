@@ -5166,3 +5166,184 @@ dialog.native-dialog.dev-contact-dialog[open] {
 [data-theme='dark'] .admin-scope .security-meta-item strong {
   color: #f8fafc;
 }
+
+/* ==========================================================================
+   13. MOBILE PWA INSTALL APP POPUP BANNER
+   ========================================================================== */
+.mobile-install-region {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 9950;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: installSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes installSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mobile-install-card {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 440px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #071827 0%, #0e2943 100%);
+  color: #ffffff;
+  border: 1.5px solid rgba(232, 189, 104, 0.55);
+  box-shadow: 0 18px 40px rgba(2, 10, 22, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+.mobile-install-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-install-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1.5px solid rgba(232, 189, 104, 0.65);
+  flex-shrink: 0;
+}
+
+.mobile-install-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mobile-install-copy strong {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.mobile-install-copy span {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.mobile-install-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.mobile-install-close:hover,
+.mobile-install-close:focus-visible {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  outline: none;
+}
+
+.mobile-install-steps {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(232, 189, 104, 0.28);
+}
+
+.mobile-install-steps p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #f1f5f9;
+}
+
+.ios-share-inline {
+  display: inline-block;
+  vertical-align: -2px;
+  color: #e8bd68;
+}
+
+.mobile-install-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.mobile-install-btn-secondary,
+.mobile-install-btn-primary {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
+}
+
+.mobile-install-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.mobile-install-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.mobile-install-btn-primary {
+  background: linear-gradient(135deg, #e8bd68 0%, #f5d388 100%);
+  color: #071827;
+  border: none;
+  box-shadow: 0 4px 14px rgba(232, 189, 104, 0.32);
+}
+
+.mobile-install-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.mobile-install-btn-primary:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+@media (max-width: 340px) {
+  .mobile-install-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-install-region {
+    animation: none;
+  }
+}
+

@@ -14,6 +14,7 @@ import AdmissionsPage from './pages/public/AdmissionsPage';
 import ApplyPage from './pages/public/ApplyPage';
 import ContactPage from './pages/public/ContactPage';
 import AdminPage from './pages/admin/AdminPage';
+import MobileInstallPrompt from './components/common/MobileInstallPrompt';
 
 export default function App() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/admin/*" element={<AdminPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <MobileInstallPrompt />
           </BrowserRouter>
         </AuthProvider>
       </ContentProvider>

@@ -1,0 +1,25 @@
+{
+  "name": "AMRID PUBLIC SCHOOL",
+  "short_name": "AMRID School",
+  "description": "Official portal for AMRID PUBLIC SCHOOL (Nursery to Class VIII), Baisi, Purnia, Bihar — Admissions, Notices, Gallery & Campus Info.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#071827",
+  "theme_color": "#071827",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -31,7 +31,7 @@ export async function seedDatabaseIfEmpty() {
   if (!isMongoConnected) return;
 
   try {
-    const existingContent = await SiteContent.findOne({ key: 'site_content' });
+    const existingContent = await SiteContent.exists({ key: 'site_content' });
     if (!existingContent) {
       const seedData = readSeedContent();
       if (seedData && Object.keys(seedData).length > 0) {
@@ -40,8 +40,8 @@ export async function seedDatabaseIfEmpty() {
       }
     }
 
-    const mediaCount = await Media.countDocuments();
-    if (mediaCount === 0) {
+    const hasMedia = await Media.exists({});
+    if (!hasMedia) {
       const cloudAssets = await listCloudinaryFolderResources(100);
       if (cloudAssets.length > 0) {
         await Media.insertMany(cloudAssets, { ordered: false }).catch(() => {});

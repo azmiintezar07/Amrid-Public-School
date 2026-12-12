@@ -265,8 +265,10 @@ export default function AdminPage() {
 
   if (checking) {
     return (
-      <div className="admin-scope" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}>
-        <p>Checking session...</p>
+      <div className="admin-scope" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', padding: '24px' }}>
+        <div style={{ textAlign: 'center', color: 'var(--text-medium)' }}>
+          <p style={{ fontWeight: 600, fontSize: '1rem', margin: 0 }}>Verifying admin session...</p>
+        </div>
       </div>
     );
   }

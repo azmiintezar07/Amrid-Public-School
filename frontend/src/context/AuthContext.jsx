@@ -1,27 +1,54 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { apiFetch, clearStoredToken, setStoredToken } from '../services/api';
+import { apiFetch, clearStoredToken, getStoredToken, setStoredToken } from '../services/api';
 
 const AuthContext = createContext(null);
+
+function isJwtExpiredLocally(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 export function AuthProvider({ children }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [username, setUsername] = useState('admin');
-  const [checking, setChecking] = useState(true);
+  const [checking, setChecking] = useState(() => Boolean(getStoredToken()));
 
   const checkSession = useCallback(async () => {
+    const token = getStoredToken();
+    if (!token || isJwtExpiredLocally(token)) {
+      if (token) clearStoredToken();
+      setAuthenticated(false);
+      setChecking(false);
+      return;
+    }
+
     setChecking(true);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timerId = controller ? setTimeout(() => controller.abort(), 7000) : null;
+
     try {
-      const res = await apiFetch('/api/check-session');
+      const res = await apiFetch('/api/check-session', controller ? { signal: controller.signal } : {});
       const data = await res.json();
       if (data.success) {
         setAuthenticated(true);
         setUsername(data.username || 'admin');
       } else {
+        clearStoredToken();
         setAuthenticated(false);
       }
     } catch {
       setAuthenticated(false);
     } finally {
+      if (timerId) clearTimeout(timerId);
       setChecking(false);
     }
   }, []);

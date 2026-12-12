@@ -80,7 +80,8 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   app.use(cookieParser());
 
-  // Ensure DB & seed initialization in serverless environments (skip preflight OPTIONS)
+  // Ensure DB & seed initialization in serverless environments for DB-backed routes only
+  // (Skip auth session endpoints & OPTIONS preflight so /admin login/session check responds immediately)
   // Disable all browser/CDN caching on dynamic API routes so updates appear immediately without hard-refresh
   app.use('/api', async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -88,6 +89,9 @@ export function createApp() {
     res.setHeader('Expires', '0');
     res.setHeader('Surrogate-Control', 'no-store');
     if (req.method === 'OPTIONS') return next();
+    if (req.path === '/check-session' || req.path === '/login' || req.path === '/logout') {
+      return next();
+    }
     await ensureBackendReady();
     next();
   });

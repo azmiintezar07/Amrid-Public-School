@@ -78,6 +78,9 @@ export function getEnvConfig() {
   };
 }
 
+let cachedPlainPassword = null;
+let cachedPasswordHash = null;
+
 export function getAdminAuthConfig() {
   try {
     if (fs.existsSync(BACKEND_ENV_PATH)) {
@@ -91,7 +94,12 @@ export function getAdminAuthConfig() {
   let passwordHash = process.env.ADMIN_PASSWORD_HASH;
 
   if (!passwordHash && process.env.ADMIN_PASSWORD) {
-    passwordHash = bcrypt.hashSync(process.env.ADMIN_PASSWORD.trim(), 10);
+    const rawPass = process.env.ADMIN_PASSWORD.trim();
+    if (cachedPlainPassword !== rawPass || !cachedPasswordHash) {
+      cachedPlainPassword = rawPass;
+      cachedPasswordHash = bcrypt.hashSync(rawPass, 10);
+    }
+    passwordHash = cachedPasswordHash;
   }
 
   if (!passwordHash) {

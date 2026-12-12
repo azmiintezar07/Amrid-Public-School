@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useContent } from '../../context/ContentContext';
 import { apiFetch } from '../../services/api';
-import DeveloperModal, { LinkedInLogoIcon } from '../../components/common/DeveloperModal';
 
 const DEFAULT_CLOUDINARY_LOGO =
   'https://res.cloudinary.com/amadnbsn/image/upload/v1796394807/AMRID_PUBLIC_SCHOOL/media-1786798848541-655607772.jpg';
@@ -18,7 +17,6 @@ function maskEmail(email) {
 export default function AdminLogin() {
   const { login } = useAuth();
   const { content } = useContent();
-  const [devModalOpen, setDevModalOpen] = useState(false);
 
   const [mode, setMode] = useState('login'); // 'login' | 'forgot-request' | 'forgot-verify' | 'forgot-new-password'
   const [username, setUsername] = useState('');
@@ -517,42 +515,7 @@ export default function AdminLogin() {
           </form>
         )}
 
-        {!isRecovery && (
-          <div className="admin-login-dev-footer">
-            <button
-              type="button"
-              className="dev-login-credit"
-              onClick={() => setDevModalOpen(true)}
-            >
-              <span>By <strong>Saleh Hayat &amp; Intezar Azmi</strong></span>
-              <span className="dev-credit-sep">&bull;</span>
-              <span>Contact Developers</span>
-            </button>
-            <a
-              href="https://www.linkedin.com/in/saleh-hayat-9504ab260/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="dev-login-linkedin"
-              aria-label="Saleh Hayat LinkedIn Profile"
-              title="Saleh Hayat on LinkedIn"
-            >
-              <LinkedInLogoIcon size={15} />
-            </a>
-            <a
-              href="https://www.linkedin.com/in/intezar-azmi-585505431/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="dev-login-linkedin"
-              aria-label="Intezar Azmi LinkedIn Profile"
-              title="Intezar Azmi on LinkedIn"
-            >
-              <LinkedInLogoIcon size={15} />
-            </a>
-          </div>
-        )}
       </div>
-
-      <DeveloperModal open={devModalOpen} onClose={() => setDevModalOpen(false)} />
     </div>
   );
 }

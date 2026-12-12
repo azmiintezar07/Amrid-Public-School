@@ -171,7 +171,7 @@ function buildContactEmailPayload(msg) {
 export async function sendEnquiryEmailNotification(enquiry, defaultContacts = {}, options = {}) {
   const now = new Date().toISOString();
   const cfg = getMailerConfig();
-  const recipient = (cfg.adminEmail || defaultContacts.adminEmail || '').trim();
+  const recipient = (cfg.adminEmail || defaultContacts.adminEmail || cfg.user || '').trim();
 
   if (!cfg.isConfigured) {
     return {
@@ -212,17 +212,23 @@ export async function sendEnquiryEmailNotification(enquiry, defaultContacts = {}
       html
     });
 
-    // Optional parent acknowledgement if email was provided during initial submission
+    if (Array.isArray(info?.rejected) && info.rejected.length > 0 && (!info.accepted || info.accepted.length === 0)) {
+      throw new Error(`SMTP server rejected recipient: ${info.rejected.join(', ')}`);
+    }
+
+    // Optional parent acknowledgement if email was provided during initial submission (awaited for serverless)
     if (options.sendParentAck !== false && isValidEmailFormat(enquiry.email)) {
       const classLabel = formatClassLabel(enquiry.class_apply);
-      transporter
-        .sendMail({
+      try {
+        await transporter.sendMail({
           from: cfg.fromAddress,
           to: enquiry.email,
           subject: 'Admission Enquiry Received – AMRID PUBLIC SCHOOL',
           text: `Dear ${enquiry.parent_name},\n\nThank you for submitting an admission enquiry for ${enquiry.student_name} (${classLabel}) at AMRID PUBLIC SCHOOL, Fatma Nagar, Mandel, Baisi, Purnia.\n\nOur admissions desk has received your request (Reference ID: ${enquiry.id}) and will contact you shortly.\n\nWarm regards,\nAMRID PUBLIC SCHOOL Admissions Desk`
-        })
-        .catch((ackErr) => console.warn('[NOTIFY-EMAIL] Parent ack skipped:', ackErr.message));
+        });
+      } catch (ackErr) {
+        console.warn('[NOTIFY-EMAIL] Parent ack skipped:', ackErr.message);
+      }
     }
 
     return {
@@ -254,7 +260,7 @@ export async function sendEnquiryEmailNotification(enquiry, defaultContacts = {}
 export async function sendContactEmailNotification(msg, defaultContacts = {}) {
   const now = new Date().toISOString();
   const cfg = getMailerConfig();
-  const recipient = (cfg.adminEmail || defaultContacts.adminEmail || '').trim();
+  const recipient = (cfg.adminEmail || defaultContacts.adminEmail || cfg.user || '').trim();
 
   if (!cfg.isConfigured || !isValidEmailFormat(recipient)) {
     return {
@@ -279,6 +285,9 @@ export async function sendContactEmailNotification(msg, defaultContacts = {}) {
       text,
       html
     });
+    if (Array.isArray(info?.rejected) && info.rejected.length > 0 && (!info.accepted || info.accepted.length === 0)) {
+      throw new Error(`SMTP server rejected recipient: ${info.rejected.join(', ')}`);
+    }
     return {
       success: true,
       status: 'sent',

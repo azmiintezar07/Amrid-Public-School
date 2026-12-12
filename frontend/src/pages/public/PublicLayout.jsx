@@ -35,7 +35,11 @@ const ROUTE_ORDER = {
 export default function PublicLayout() {
   const { pathname } = useLocation();
   const outlet = useOutlet();
-  const { content } = useContent();
+  const { content, refreshContent } = useContent();
+
+  useEffect(() => {
+    refreshContent();
+  }, [pathname, refreshContent]);
 
   const lastOrderRef = useRef(ROUTE_ORDER[pathname] ?? 0);
   const lastPathRef = useRef(pathname);

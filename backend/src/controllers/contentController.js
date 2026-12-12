@@ -74,13 +74,17 @@ export async function saveContent(req, res) {
       }
     }
 
-    await SiteContent.updateOne(
+    const updated = await SiteContent.findOneAndUpdate(
       { key: 'site_content' },
       { $set: updateDoc },
-      { upsert: true }
-    );
+      { upsert: true, returnDocument: 'after' }
+    ).lean();
 
-    res.json({ success: true, message: 'Content updated successfully.' });
+    res.json({
+      success: true,
+      message: 'Content updated successfully.',
+      content: updated ? extractContentPayload(updated) : undefined
+    });
   } catch (err) {
     console.error('[CONTENT] Error saving content:', err.message);
     res.status(500).json({ success: false, message: 'Error saving website content.' });

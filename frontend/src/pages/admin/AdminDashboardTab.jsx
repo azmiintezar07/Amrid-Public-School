@@ -61,10 +61,16 @@ export default function AdminDashboardTab({
 
   const summary = notificationHistoryData?.summary;
 
-  const handleRetryEmail = async (enquiryId) => {
-    setRetryingId(enquiryId);
+  const handleRetryEmail = async (item) => {
+    const isContact = item?.recordType === 'contact';
+    const targetId = isContact ? item.contactId : (item?.enquiryId || item);
+    if (!targetId) return;
+    setRetryingId(targetId);
     try {
-      const res = await apiFetch(`/api/enquiries/${encodeURIComponent(enquiryId)}/retry-notification`, {
+      const endpoint = isContact
+        ? `/api/contacts/${encodeURIComponent(targetId)}/retry-notification`
+        : `/api/enquiries/${encodeURIComponent(targetId)}/retry-notification`;
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ channel: 'email' })
@@ -72,7 +78,10 @@ export default function AdminDashboardTab({
       const data = await res.json();
       if (data.success) {
         const st = data.report?.email?.status;
-        showToast(st === 'sent' ? 'Email notification sent!' : `Email retry status: ${st}`, st === 'sent' ? 'success' : 'error');
+        showToast(
+          st === 'sent' ? 'Email notification sent!' : `Email retry failed: ${data.report?.email?.error || st}`,
+          st === 'sent' ? 'success' : 'error'
+        );
         await Promise.all([onRefreshNotifications(), onRefreshSubmissions()]);
       } else {
         showToast(data.message || 'Retry failed.', 'error');
@@ -245,12 +254,13 @@ export default function AdminDashboardTab({
             ) : (
               filteredNotifs.slice(0, 20).map((item) => {
                 const logStatus = item.status === 'sent' ? 'sent' : item.status === 'pending' ? 'pending' : 'failed';
+                const targetId = item.recordType === 'contact' ? item.contactId : item.enquiryId;
                 return (
                 <div key={item.id} className={`submission-preview-item log-status-${logStatus}`} style={{ alignItems: 'center' }}>
                   <div>
                     <strong>{item.studentName}</strong> ({item.classApply}) &rarr; {item.recipient || 'No recipient'}
                     <div style={{ fontSize: '12px', color: 'var(--text-light)' }}>
-                      {new Date(item.timestamp).toLocaleString()} &bull; Trigger: {item.trigger || 'auto'}
+                      {new Date(item.timestamp).toLocaleString()} &bull; {item.recordType === 'contact' ? 'Contact' : 'Enquiry'} &bull; Trigger: {item.trigger || 'auto'}
                       {item.error ? ` • Error: ${item.error}` : ''}
                     </div>
                   </div>
@@ -258,14 +268,14 @@ export default function AdminDashboardTab({
                     <span className={`status-pill status-${logStatus}`}>
                       {item.status}
                     </span>
-                    {item.status !== 'sent' && item.enquiryId && (
+                    {item.status !== 'sent' && targetId && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        disabled={retryingId === item.enquiryId}
-                        onClick={() => handleRetryEmail(item.enquiryId)}
+                        disabled={retryingId === targetId}
+                        onClick={() => handleRetryEmail(item)}
                       >
-                        {retryingId === item.enquiryId ? 'Sending...' : 'Retry Email'}
+                        {retryingId === targetId ? 'Sending...' : 'Retry Email'}
                       </button>
                     )}
                   </div>

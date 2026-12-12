@@ -14,6 +14,10 @@ export default function AdminMessagesTab({ submissionData, onRefreshSubmissions,
   const [selected, setSelected] = useState(null);
 
   const messages = submissionData?.messages || [];
+  const liveSelected = useMemo(() => {
+    if (!selected) return null;
+    return messages.find((m) => m.id === selected.id) || selected;
+  }, [messages, selected]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -164,28 +168,28 @@ export default function AdminMessagesTab({ submissionData, onRefreshSubmissions,
       </div>
 
       <NativeDialog
-        open={Boolean(selected)}
+        open={Boolean(liveSelected)}
         onClose={() => setSelected(null)}
         className="native-dialog admin-dialog"
         ariaLabelledBy="msg-modal-title"
       >
-        {selected && (
+        {liveSelected && (
           <>
             <div className="modal-header">
-              <h3 id="msg-modal-title">{selected.subject || 'Contact Message'}</h3>
+              <h3 id="msg-modal-title">{liveSelected.subject || 'Contact Message'}</h3>
               <button type="button" className="modal-close" autofocus onClick={() => setSelected(null)}>&times;</button>
             </div>
             <div className="modal-body">
-              <p><strong>From:</strong> {selected.name}</p>
-              {selected.email && <p><strong>Email:</strong> {selected.email}</p>}
-              {selected.phone && <p><strong>Phone:</strong> {selected.phone}</p>}
-              <p style={{ margin: '12px 0', padding: '12px', background: 'var(--bg-light)', borderRadius: '8px' }}>{selected.message}</p>
+              <p><strong>From:</strong> {liveSelected.name}</p>
+              {liveSelected.email && <p><strong>Email:</strong> {liveSelected.email}</p>}
+              {liveSelected.phone && <p><strong>Phone:</strong> {liveSelected.phone}</p>}
+              <p style={{ margin: '12px 0', padding: '12px', background: 'var(--bg-light)', borderRadius: '8px' }}>{liveSelected.message}</p>
               <div className="form-submit-row">
                 <button
                   type="button"
                   className="btn btn-secondary"
                   onClick={async () => {
-                    await updateMessage(selected.id, { status: 'replied' });
+                    await updateMessage(liveSelected.id, { status: 'replied' });
                     setSelected(null);
                   }}
                 >

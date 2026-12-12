@@ -30,6 +30,19 @@ export function clearStoredToken() {
   localStorage.removeItem('aps_admin_token');
 }
 
+export function broadcastContentSync() {
+  try {
+    localStorage.setItem('aps_content_updated_at', String(Date.now()));
+  } catch {}
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('aps_content_sync');
+      ch.postMessage({ type: 'content_updated', at: Date.now() });
+      ch.close();
+    }
+  } catch {}
+}
+
 export async function apiFetch(endpoint, options = {}) {
   const url = getApiUrl(endpoint);
   const token = getStoredToken();
@@ -40,6 +53,7 @@ export async function apiFetch(endpoint, options = {}) {
   }
 
   const response = await fetch(url, {
+    cache: 'no-store',
     ...options,
     credentials: 'include',
     headers
@@ -54,7 +68,9 @@ export async function apiFetch(endpoint, options = {}) {
 }
 
 export async function fetchPublicContent() {
-  const res = await fetch(getApiUrl(`/api/content?t=${Date.now()}`));
+  const res = await fetch(getApiUrl(`/api/content?t=${Date.now()}`), {
+    cache: 'no-store'
+  });
   if (!res.ok) throw new Error('Failed to load school content');
   return await res.json();
 }
@@ -62,17 +78,27 @@ export async function fetchPublicContent() {
 export async function submitAdmissionEnquiry(payload) {
   const res = await fetch(getApiUrl('/api/enquiry'), {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  return await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && data.success === undefined) {
+    return { success: false, message: data.message || 'Server error submitting admission enquiry.' };
+  }
+  return data;
 }
 
 export async function submitContactMessage(payload) {
   const res = await fetch(getApiUrl('/api/contact'), {
     method: 'POST',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  return await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && data.success === undefined) {
+    return { success: false, message: data.message || 'Server error sending contact message.' };
+  }
+  return data;
 }

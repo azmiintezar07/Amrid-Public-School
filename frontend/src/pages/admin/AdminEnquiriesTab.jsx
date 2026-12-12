@@ -30,6 +30,10 @@ export default function AdminEnquiriesTab({
   const [savingNote, setSavingNote] = useState(false);
 
   const enquiries = submissionData?.enquiries || [];
+  const liveSelected = useMemo(() => {
+    if (!selected) return null;
+    return enquiries.find((e) => e.id === selected.id) || selected;
+  }, [enquiries, selected]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -103,9 +107,14 @@ export default function AdminEnquiriesTab({
       const data = await res.json();
       if (data.success) {
         const st = data.report?.email?.status;
-        showToast(st === 'sent' ? 'Email notification sent!' : `Email status: ${st}`, st === 'sent' ? 'success' : 'error');
+        showToast(
+          st === 'sent' ? 'Email notification sent!' : `Email retry failed: ${data.report?.email?.error || st}`,
+          st === 'sent' ? 'success' : 'error'
+        );
         if (selected?.id === id && data.enquiry) setSelected(data.enquiry);
         await Promise.all([onRefreshSubmissions(), onRefreshNotifications()]);
+      } else {
+        showToast(data.message || 'Retry failed.', 'error');
       }
     } catch {
       showToast('Network error retrying email.', 'error');
@@ -275,29 +284,29 @@ export default function AdminEnquiriesTab({
       </div>
 
       <NativeDialog
-        open={Boolean(selected)}
+        open={Boolean(liveSelected)}
         onClose={() => setSelected(null)}
         className="native-dialog admin-dialog wide"
         ariaLabelledBy="enq-modal-title"
       >
-        {selected && (
+        {liveSelected && (
           <>
             <div className="modal-header">
-              <h3 id="enq-modal-title">Enquiry: {selected.student_name}</h3>
+              <h3 id="enq-modal-title">Enquiry: {liveSelected.student_name}</h3>
               <button type="button" className="modal-close" autofocus onClick={() => setSelected(null)}>&times;</button>
             </div>
             <div className="modal-body">
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '18px' }}>
-                <div><strong>Parent:</strong> {selected.parent_name}</div>
-                <div><strong>Student:</strong> {selected.student_name}</div>
-                <div><strong>Phone:</strong> {selected.phone}</div>
-                <div><strong>Email:</strong> {selected.email || '-'}</div>
-                <div><strong>Class:</strong> {selected.class_apply}</div>
-                <div><strong>Type:</strong> {selected.admission_type || 'Day Scholar'}</div>
+                <div><strong>Parent:</strong> {liveSelected.parent_name}</div>
+                <div><strong>Student:</strong> {liveSelected.student_name}</div>
+                <div><strong>Phone:</strong> {liveSelected.phone}</div>
+                <div><strong>Email:</strong> {liveSelected.email || '-'}</div>
+                <div><strong>Class:</strong> {liveSelected.class_apply}</div>
+                <div><strong>Type:</strong> {liveSelected.admission_type || 'Day Scholar'}</div>
               </div>
-              {selected.message && (
+              {liveSelected.message && (
                 <div style={{ padding: '12px', background: 'var(--bg-light)', borderRadius: '8px', marginBottom: '16px' }}>
-                  <strong>Parent Message:</strong> {selected.message}
+                  <strong>Parent Message:</strong> {liveSelected.message}
                 </div>
               )}
 
@@ -323,7 +332,7 @@ export default function AdminEnquiriesTab({
                   <textarea rows={2} value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Log phone call notes or counseling remarks..." />
                 </div>
                 <div className="form-submit-row">
-                  <button type="button" className="btn btn-secondary" onClick={() => handleRetryEmail(selected.id)}>
+                  <button type="button" className="btn btn-secondary" onClick={() => handleRetryEmail(liveSelected.id)}>
                     Resend Email Alert
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={savingNote}>
@@ -332,10 +341,10 @@ export default function AdminEnquiriesTab({
                 </div>
               </form>
 
-              {selected.notes?.length > 0 && (
+              {liveSelected.notes?.length > 0 && (
                 <div style={{ marginTop: '18px' }}>
                   <h4>Notes</h4>
-                  {selected.notes.map((n, i) => (
+                  {liveSelected.notes.map((n, i) => (
                     <div key={i} style={{ padding: '8px 12px', borderLeft: '3px solid var(--accent-gold)', marginTop: '8px', background: 'var(--bg-light)' }}>
                       <div>{n.text}</div>
                       <small style={{ color: 'var(--text-light)' }}>{n.author} &bull; {new Date(n.date).toLocaleString()}</small>

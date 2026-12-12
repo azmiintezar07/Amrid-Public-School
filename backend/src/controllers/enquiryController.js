@@ -2,6 +2,7 @@
  * server/controllers/enquiryController.js
  */
 import Enquiry from '../models/Enquiry.js';
+import ContactMessage from '../models/ContactMessage.js';
 import SiteContent from '../models/SiteContent.js';
 import { getDatabaseStatus } from '../config/db.js';
 import { sendEnquiryEmailNotification } from '../services/emailService.js';
@@ -115,43 +116,61 @@ export async function createEnquiry(req, res) {
     const created = await Enquiry.create(newEnquiryData);
     const adminEmailFallback = await getDefaultAdminEmail();
 
-    // Send Nodemailer alert asynchronously after saving
-    sendEnquiryEmailNotification(newEnquiryData, { adminEmail: adminEmailFallback }, { sendParentAck: true })
-      .then(async (emailReport) => {
-        const attempt = {
-          id: `ntf-email-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          channel: 'email',
-          status: emailReport.status,
-          provider: emailReport.provider,
-          recipient: emailReport.recipient,
-          messageId: emailReport.messageId || null,
-          errorCode: emailReport.errorCode || null,
-          error: emailReport.error || null,
-          trigger: 'auto',
-          by: 'system',
-          timestamp: emailReport.updatedAt || new Date().toISOString()
-        };
+    // Await Nodemailer alert before returning so serverless runtimes (Vercel) never kill SMTP mid-flight
+    let emailReport;
+    try {
+      emailReport = await sendEnquiryEmailNotification(
+        newEnquiryData,
+        { adminEmail: adminEmailFallback },
+        { sendParentAck: true }
+      );
+    } catch (err) {
+      console.error('[ENQUIRY] Email notification error:', err.message);
+      emailReport = {
+        success: false,
+        status: 'failed',
+        provider: 'smtp',
+        recipient: adminEmailFallback || 'unconfigured',
+        messageId: null,
+        errorCode: err?.code || 'SMTP_ERROR',
+        error: err?.message || 'Failed to dispatch email notification.',
+        updatedAt: new Date().toISOString()
+      };
+    }
 
-        await Enquiry.updateOne(
-          { id: created.id },
-          {
-            $set: {
-              'notification_status.timestamp': attempt.timestamp,
-              'notification_status.email': emailReport
-            },
-            $push: {
-              notification_history: { $each: [attempt], $position: 0 }
-            }
-          }
-        );
-      })
-      .catch((err) => {
-        console.error('[ENQUIRY] Email notification error:', err.message);
-      });
+    const attempt = {
+      id: `ntf-email-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      channel: 'email',
+      status: emailReport.status,
+      provider: emailReport.provider,
+      recipient: emailReport.recipient,
+      messageId: emailReport.messageId || null,
+      errorCode: emailReport.errorCode || null,
+      error: emailReport.error || null,
+      trigger: 'auto',
+      by: 'system',
+      timestamp: emailReport.updatedAt || new Date().toISOString()
+    };
+
+    await Enquiry.updateOne(
+      { id: created.id },
+      {
+        $set: {
+          'notification_status.timestamp': attempt.timestamp,
+          'notification_status.email': emailReport
+        },
+        $push: {
+          notification_history: { $each: [attempt], $position: 0 }
+        }
+      }
+    );
 
     res.json({
       success: true,
       enquiryId: created.id,
+      emailSent: Boolean(emailReport.success),
+      emailStatus: emailReport.status,
+      emailError: emailReport.error || null,
       message: 'Enquiry submitted successfully. Our admissions desk will contact you shortly.'
     });
   } catch (err) {
@@ -208,10 +227,14 @@ export async function addEnquiryNote(req, res) {
 
 export async function getNotificationHistory(req, res) {
   try {
-    const enquiries = await Enquiry.find({}).sort({ date: -1 }).lean();
+    const [enquiries, contactMessages] = await Promise.all([
+      Enquiry.find({}).sort({ date: -1 }).lean(),
+      ContactMessage.find({}).sort({ date: -1 }).lean()
+    ]);
 
     const summary = {
       totalEnquiries: enquiries.length,
+      totalMessages: contactMessages.length,
       email: { sent: 0, failed: 0, pending: 0 }
     };
 
@@ -227,6 +250,7 @@ export async function getNotificationHistory(req, res) {
           if (att.channel && att.channel !== 'email') continue;
           history.push({
             ...att,
+            recordType: 'enquiry',
             channel: 'email',
             enquiryId: enq.id,
             studentName: enq.student_name,
@@ -238,6 +262,7 @@ export async function getNotificationHistory(req, res) {
       } else if (ns.email) {
         history.push({
           id: `legacy-email-${enq.id}`,
+          recordType: 'enquiry',
           enquiryId: enq.id,
           studentName: enq.student_name,
           parentName: enq.parent_name,
@@ -253,6 +278,29 @@ export async function getNotificationHistory(req, res) {
           timestamp: ns.email.updatedAt || ns.timestamp || enq.date
         });
       }
+    }
+
+    for (const msg of contactMessages) {
+      const emailInfo = msg.notification_status?.email;
+      if (!emailInfo) continue;
+      const emailSt = normalizeChannelStatus(emailInfo.status);
+      summary.email[emailSt]++;
+      history.push({
+        id: `contact-email-${msg.id}`,
+        recordType: 'contact',
+        contactId: msg.id,
+        studentName: msg.name,
+        classApply: msg.subject || 'Contact Message',
+        phone: msg.phone || msg.email || '',
+        channel: 'email',
+        status: emailSt,
+        provider: emailInfo.provider || 'smtp',
+        recipient: emailInfo.recipient || null,
+        error: emailInfo.error || null,
+        trigger: 'auto',
+        by: 'system',
+        timestamp: emailInfo.updatedAt || msg.date
+      });
     }
 
     history.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));

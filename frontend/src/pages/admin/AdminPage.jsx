@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useContent } from '../../context/ContentContext';
-import { apiFetch } from '../../services/api';
+import { apiFetch, broadcastContentSync } from '../../services/api';
 import ThemeToggle from '../../components/common/ThemeToggle';
 import NativeDialog from '../../components/common/NativeDialog';
 import SlidingStage from '../../components/common/SlidingStage';
@@ -84,6 +84,8 @@ export default function AdminPage() {
   const [mediaPickerCallback, setMediaPickerCallback] = useState(null);
   const [syncingAll, setSyncingAll] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
+  const pendingSavesRef = useRef(0);
+  const saveSeqRef = useRef(0);
 
   useEffect(() => {
     document.title = 'Admin Dashboard | AMRID PUBLIC SCHOOL';
@@ -118,33 +120,86 @@ export default function AdminPage() {
 
   const refreshSubmissions = useCallback(async () => {
     const res = await apiFetch('/api/submissions');
+    if (!res.ok) return;
     const data = await res.json();
     setSubmissionData({ enquiries: data.enquiries || [], messages: data.messages || [] });
   }, []);
 
   const refreshNotifications = useCallback(async () => {
     const res = await apiFetch('/api/notifications/history');
+    if (!res.ok) return;
     const data = await res.json();
     if (data?.success) setNotificationHistoryData(data);
   }, []);
 
   const refreshMedia = useCallback(async () => {
     const res = await apiFetch('/api/media');
+    if (!res.ok) return;
     const data = await res.json();
     setMediaLibrary(Array.isArray(data) ? data : []);
   }, []);
 
+  const syncLiveAdminData = useCallback(
+    async (tabId, { includeContent = false, includeMedia = false } = {}) => {
+      if (!authenticated) return;
+      const tasks = [];
+      if (tabId === 'dashboard' || tabId === 'enquiries' || tabId === 'messages') {
+        tasks.push(refreshSubmissions(), refreshNotifications());
+      }
+      if (includeMedia || tabId === 'media-library') {
+        tasks.push(refreshMedia());
+      }
+      if (includeContent && pendingSavesRef.current === 0) {
+        tasks.push(refreshContent({ force: true }));
+      }
+      if (tasks.length === 0 && pendingSavesRef.current === 0) {
+        tasks.push(refreshContent({ force: true }));
+      }
+      await Promise.allSettled(tasks);
+    },
+    [authenticated, refreshContent, refreshSubmissions, refreshNotifications, refreshMedia]
+  );
+
   useEffect(() => {
     if (!authenticated) return;
-    Promise.all([refreshContent(), refreshSubmissions(), refreshNotifications(), refreshMedia()]).catch(() =>
+    Promise.all([refreshContent({ force: true }), refreshSubmissions(), refreshNotifications(), refreshMedia()]).catch(() =>
       showToast('Failed to load some dashboard data.', 'error')
     );
   }, [authenticated, refreshContent, refreshSubmissions, refreshNotifications, refreshMedia, showToast]);
 
+  // Auto-sync live data whenever switching tabs, refocusing window, or every 10s while visible
+  useEffect(() => {
+    if (!authenticated) return;
+    syncLiveAdminData(activeTab, {
+      includeContent: activeTab !== 'enquiries' && activeTab !== 'messages',
+      includeMedia: activeTab === 'media-library' || activeTab === 'gallery' || activeTab === 'homepage' || activeTab === 'school-info'
+    });
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        syncLiveAdminData(activeTab, { includeContent: true });
+      }
+    };
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncLiveAdminData(activeTab, { includeContent: pendingSavesRef.current === 0 });
+      }
+    }, 10000);
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [authenticated, activeTab, syncLiveAdminData]);
+
   const handleSyncAll = async () => {
     setSyncingAll(true);
     try {
-      await Promise.all([refreshContent(), refreshSubmissions(), refreshNotifications(), refreshMedia()]);
+      await Promise.all([refreshContent({ force: true }), refreshSubmissions(), refreshNotifications(), refreshMedia()]);
       showToast('Dashboard synchronized with database & Cloudinary.', 'success');
     } catch {
       showToast('Failed to synchronize some data.', 'error');
@@ -166,6 +221,9 @@ export default function AdminPage() {
       }
       const bodyPayload = Object.keys(deltaPayload).length > 0 ? deltaPayload : updatedContent;
 
+      pendingSavesRef.current += 1;
+      const seq = ++saveSeqRef.current;
+
       // Optimistic UI update: switches status/pills/order immediately with zero perceived lag
       contentRef.current = updatedContent;
       setContent(updatedContent);
@@ -178,6 +236,12 @@ export default function AdminPage() {
         });
         const data = await res.json();
         if (data.success) {
+          if (data.content && seq === saveSeqRef.current) {
+            const synced = { ...updatedContent, ...data.content };
+            contentRef.current = synced;
+            setContent(synced);
+          }
+          broadcastContentSync();
           showToast(successMsg, 'success');
         } else {
           contentRef.current = previousContent;
@@ -188,6 +252,8 @@ export default function AdminPage() {
         contentRef.current = previousContent;
         setContent(previousContent);
         showToast('Network error saving changes. Changes reverted.', 'error');
+      } finally {
+        pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
       }
     },
     [setContent, showToast]

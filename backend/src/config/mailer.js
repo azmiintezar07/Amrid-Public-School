@@ -5,7 +5,7 @@
 import nodemailer from 'nodemailer';
 import { getEnvConfig } from './env.js';
 
-const REQUEST_TIMEOUT_MS = 10000;
+const REQUEST_TIMEOUT_MS = 8000;
 
 export function getMailerConfig() {
   const { smtp } = getEnvConfig();
@@ -33,6 +33,9 @@ export function createMailerTransport() {
     },
     connectionTimeout: REQUEST_TIMEOUT_MS,
     greetingTimeout: REQUEST_TIMEOUT_MS,
-    socketTimeout: REQUEST_TIMEOUT_MS + 5000
+    socketTimeout: REQUEST_TIMEOUT_MS + 4000,
+    tls: {
+      rejectUnauthorized: true
+    }
   });
 }

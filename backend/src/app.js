@@ -39,6 +39,7 @@ export function createApp() {
   configureCloudinary();
 
   app.set('trust proxy', 1);
+  app.set('etag', false);
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -80,7 +81,12 @@ export function createApp() {
   app.use(cookieParser());
 
   // Ensure DB & seed initialization in serverless environments (skip preflight OPTIONS)
+  // Disable all browser/CDN caching on dynamic API routes so updates appear immediately without hard-refresh
   app.use('/api', async (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Surrogate-Control', 'no-store');
     if (req.method === 'OPTIONS') return next();
     await ensureBackendReady();
     next();

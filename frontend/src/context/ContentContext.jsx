@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { fetchPublicContent } from '../services/api';
 
 const ContentContext = createContext(null);
@@ -97,22 +97,78 @@ export const FALLBACK_CONTENT = {
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(FALLBACK_CONTENT);
   const [loading, setLoading] = useState(true);
+  const lastFetchedAtRef = useRef(0);
+  const fetchSeqRef = useRef(0);
+  const inFlightRef = useRef(null);
 
-  const refreshContent = useCallback(async () => {
-    try {
-      const data = await fetchPublicContent();
-      if (data && typeof data === 'object') {
-        setContent((prev) => ({ ...prev, ...data }));
-      }
-    } catch (err) {
-      console.warn('Using fallback content:', err.message);
-    } finally {
-      setLoading(false);
+  const refreshContent = useCallback(async ({ force = false } = {}) => {
+    const now = Date.now();
+    if (!force && inFlightRef.current) {
+      return inFlightRef.current;
     }
+    if (!force && now - lastFetchedAtRef.current < 1500) {
+      return null;
+    }
+
+    const seq = ++fetchSeqRef.current;
+    const task = (async () => {
+      try {
+        const data = await fetchPublicContent();
+        if (data && typeof data === 'object' && seq === fetchSeqRef.current) {
+          lastFetchedAtRef.current = Date.now();
+          setContent((prev) => ({ ...prev, ...data }));
+        }
+      } catch (err) {
+        console.warn('Using fallback content:', err.message);
+      } finally {
+        if (inFlightRef.current === task) {
+          inFlightRef.current = null;
+        }
+        setLoading(false);
+      }
+    })();
+
+    inFlightRef.current = task;
+    return task;
   }, []);
 
   useEffect(() => {
-    refreshContent();
+    refreshContent({ force: true });
+
+    let channel = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel('aps_content_sync');
+        channel.onmessage = () => {
+          refreshContent({ force: true });
+        };
+      }
+    } catch {}
+
+    const onStorage = (e) => {
+      if (e.key === 'aps_content_updated_at') {
+        refreshContent({ force: true });
+      }
+    };
+    const onFocus = () => {
+      refreshContent();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshContent();
+      }
+    };
+
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      if (channel) channel.close();
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [refreshContent]);
 
   return (

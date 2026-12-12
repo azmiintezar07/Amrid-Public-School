@@ -57,23 +57,86 @@ export async function createContactMessage(req, res) {
       message,
       is_read: false,
       status: 'new',
-      date: new Date(nowMs).toISOString()
+      date: new Date(nowMs).toISOString(),
+      notification_status: {
+        email: {
+          status: 'pending',
+          provider: 'smtp',
+          recipient: null,
+          error: null,
+          updatedAt: new Date(nowMs).toISOString()
+        }
+      }
     };
 
     const created = await ContactMessage.create(msgData);
 
-    // Send Nodemailer email notification asynchronously
-    SiteContent.findOne({ key: 'site_content' })
-      .lean()
-      .then((content) => sendContactEmailNotification(msgData, { adminEmail: content?.contact_settings?.email }))
-      .then((emailReport) =>
-        ContactMessage.updateOne({ id: created.id }, { $set: { notification_status: { email: emailReport } } })
-      )
-      .catch((err) => console.error('[CONTACT] Email notification error:', err.message));
+    // Await Nodemailer delivery before responding so serverless functions (Vercel) do not abort SMTP mid-flight
+    let emailReport;
+    try {
+      const content = await SiteContent.findOne({ key: 'site_content' }).lean();
+      emailReport = await sendContactEmailNotification(msgData, {
+        adminEmail: content?.contact_settings?.email
+      });
+    } catch (err) {
+      console.error('[CONTACT] Email notification error:', err.message);
+      emailReport = {
+        success: false,
+        status: 'failed',
+        provider: 'smtp',
+        recipient: 'unconfigured',
+        error: err?.message || 'SMTP server unavailable.',
+        updatedAt: new Date().toISOString()
+      };
+    }
 
-    res.json({ success: true, message: 'Message sent successfully.' });
+    await ContactMessage.updateOne(
+      { id: created.id },
+      { $set: { notification_status: { email: emailReport } } }
+    );
+
+    res.json({
+      success: true,
+      messageId: created.id,
+      emailSent: Boolean(emailReport.success),
+      emailStatus: emailReport.status,
+      emailError: emailReport.error || null,
+      message: 'Message sent successfully.'
+    });
   } catch (err) {
     console.error('[CONTACT] Error processing contact message:', err.message);
     res.status(500).json({ success: false, message: 'Server error processing message.' });
+  }
+}
+
+export async function retryContactNotification(req, res) {
+  try {
+    const contactId = req.params.id;
+    const msg = await ContactMessage.findOne({ id: contactId });
+    if (!msg) {
+      return res.status(404).json({ success: false, message: 'Contact message not found.' });
+    }
+
+    const content = await SiteContent.findOne({ key: 'site_content' }).lean();
+    const emailReport = await sendContactEmailNotification(msg.toObject(), {
+      adminEmail: content?.contact_settings?.email
+    });
+
+    msg.notification_status = {
+      ...(msg.notification_status || {}),
+      email: emailReport
+    };
+    msg.markModified('notification_status');
+    await msg.save();
+
+    res.json({
+      success: true,
+      message: 'Contact email notification retry completed.',
+      contactMessage: msg,
+      report: { email: emailReport }
+    });
+  } catch (err) {
+    console.error('[CONTACT] Error retrying contact email:', err.message);
+    res.status(500).json({ success: false, message: 'Error retrying contact email.' });
   }
 }

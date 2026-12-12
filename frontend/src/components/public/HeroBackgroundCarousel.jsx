@@ -24,10 +24,15 @@ export default function HeroBackgroundCarousel({ slides = [], fallbackUrl = '' }
   if (cleanSlides.length === 1) {
     return (
       <div className="hero-bg-carousel is-static" aria-hidden="true">
-        <div
-          className="hero-bg-static"
-          style={{ backgroundImage: `url('${cleanSlides[0].url}')` }}
-        />
+        <div className="hero-bg-static">
+          <img
+            src={cleanSlides[0].url}
+            alt=""
+            className="hero-bg-img"
+            decoding="async"
+            draggable={false}
+          />
+        </div>
       </div>
     );
   }
@@ -38,11 +43,16 @@ export default function HeroBackgroundCarousel({ slides = [], fallbackUrl = '' }
   const renderGroup = (prefix) => (
     <div className="hero-bg-group">
       {cleanSlides.map((slide, idx) => (
-        <div
-          key={`${prefix}-${slide.id}-${idx}`}
-          className="hero-bg-slide"
-          style={{ backgroundImage: `url('${slide.url}')` }}
-        />
+        <div key={`${prefix}-${slide.id}-${idx}`} className="hero-bg-slide">
+          <img
+            src={slide.url}
+            alt=""
+            className="hero-bg-img"
+            decoding="async"
+            loading={prefix === 'a' && idx === 0 ? 'eager' : 'lazy'}
+            draggable={false}
+          />
+        </div>
       ))}
     </div>
   );

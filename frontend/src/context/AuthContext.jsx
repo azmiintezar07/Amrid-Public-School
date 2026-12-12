@@ -76,6 +76,16 @@ export function AuthProvider({ children }) {
     return { success: false, message: data.message || 'Invalid username or password.' };
   }, []);
 
+  const updateAuthSession = useCallback(({ token, username: nextUser } = {}) => {
+    if (token) {
+      const wasRemembered = Boolean(localStorage.getItem('aps_admin_token'));
+      setStoredToken(token, wasRemembered);
+    }
+    if (nextUser) {
+      setUsername(nextUser);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await apiFetch('/api/logout', { method: 'POST' });
@@ -85,7 +95,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ authenticated, username, checking, login, logout, checkSession }}>
+    <AuthContext.Provider value={{ authenticated, username, checking, login, logout, checkSession, updateAuthSession }}>
       {children}
     </AuthContext.Provider>
   );

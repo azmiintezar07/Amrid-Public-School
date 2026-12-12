@@ -21,6 +21,7 @@ import AdminEnquiriesTab from './AdminEnquiriesTab';
 import AdminMessagesTab from './AdminMessagesTab';
 import AdminMediaTab from './AdminMediaTab';
 import AdminSocialTab from './AdminSocialTab';
+import AdminSecurityTab from './AdminSecurityTab';
 import {
   BedIcon,
   BuildingIcon,
@@ -37,6 +38,7 @@ import {
   MegaphoneIcon,
   RefreshIcon,
   ShareLinkIcon,
+  ShieldIcon,
   UsersIcon
 } from '../../components/admin/AdminIcons';
 
@@ -52,7 +54,8 @@ const NAV_TABS = [
   { id: 'enquiries', label: 'Admission Enquiries', Icon: ClipboardListIcon, title: 'Admission Enquiries', previewRoute: '/apply' },
   { id: 'messages', label: 'Contact Messages', Icon: InboxIcon, title: 'Contact Messages', previewRoute: '/contact' },
   { id: 'media-library', label: 'Media Library', Icon: FolderCloudIcon, title: 'Cloudinary Media Library', previewRoute: '/gallery' },
-  { id: 'social-settings', label: 'Social & Contact', Icon: ShareLinkIcon, title: 'Social & Contact Settings', previewRoute: '/contact' }
+  { id: 'social-settings', label: 'Social & Contact', Icon: ShareLinkIcon, title: 'Social & Contact Settings', previewRoute: '/contact' },
+  { id: 'security', label: 'Admin Security', Icon: ShieldIcon, title: 'Admin Credentials & Security', previewRoute: '/admin' }
 ];
 
 export default function AdminPage() {
@@ -577,6 +580,9 @@ export default function AdminPage() {
             )}
             {activeTab === 'social-settings' && (
               <AdminSocialTab contentData={content} onSaveContent={handleSaveContent} />
+            )}
+            {activeTab === 'security' && (
+              <AdminSecurityTab showToast={showToast} />
             )}
             </SlidingStage>
           </div>

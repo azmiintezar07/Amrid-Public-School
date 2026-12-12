@@ -2,7 +2,15 @@
  * server/routes/authRoutes.js
  */
 import express from 'express';
-import { login, logout, checkSession } from '../controllers/authController.js';
+import {
+  login,
+  logout,
+  checkSession,
+  requestPasswordReset,
+  resetPasswordWithOtp,
+  getAdminCredentials,
+  updateAdminCredentials
+} from '../controllers/authController.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
 
@@ -15,5 +23,19 @@ router.post(
 );
 router.post('/logout', logout);
 router.get('/check-session', authenticateToken, checkSession);
+
+router.post(
+  '/forgot-password/request',
+  rateLimiter(5, 15 * 60 * 1000, 'Too many password reset requests. Please wait 15 minutes before trying again.'),
+  requestPasswordReset
+);
+router.post(
+  '/forgot-password/reset',
+  rateLimiter(10, 15 * 60 * 1000, 'Too many verification attempts. Please wait 15 minutes before trying again.'),
+  resetPasswordWithOtp
+);
+
+router.get('/admin/credentials', authenticateToken, getAdminCredentials);
+router.put('/admin/credentials', authenticateToken, updateAdminCredentials);
 
 export default router;

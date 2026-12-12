@@ -89,7 +89,12 @@ export function createApp() {
     res.setHeader('Expires', '0');
     res.setHeader('Surrogate-Control', 'no-store');
     if (req.method === 'OPTIONS') return next();
-    if (req.path === '/check-session' || req.path === '/login' || req.path === '/logout') {
+    if (
+      req.path === '/check-session' ||
+      req.path === '/login' ||
+      req.path === '/logout' ||
+      req.path.startsWith('/forgot-password/')
+    ) {
       return next();
     }
     await ensureBackendReady();
